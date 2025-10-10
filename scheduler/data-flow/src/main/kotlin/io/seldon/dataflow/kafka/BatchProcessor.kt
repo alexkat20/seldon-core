@@ -71,6 +71,7 @@ class BatchProcessor(private val threshold: Int) : Transformer<String, ModelInfe
             logger.info("Can't transform $e")
             return null
         }
+        return null
     }
 
     private fun merge(requests: List<ModelInferRequest>): ModelInferRequest? {
@@ -119,6 +120,7 @@ class BatchProcessor(private val threshold: Int) : Transformer<String, ModelInfe
             logger.info("Can't merge requests: $e")
             return null
         }
+        return null
     }
 
     override fun close() {
