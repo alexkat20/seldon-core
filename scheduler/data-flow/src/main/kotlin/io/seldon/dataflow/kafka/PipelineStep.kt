@@ -16,6 +16,7 @@ limitations under the License.
 
 package io.seldon.dataflow.kafka
 
+import io.klogging.noCoLogger
 import io.seldon.mlops.chainer.ChainerOuterClass.Batch
 import io.seldon.mlops.chainer.ChainerOuterClass.PipelineStepUpdate.PipelineJoinType
 import io.seldon.mlops.chainer.ChainerOuterClass.PipelineTensorMapping
@@ -34,6 +35,8 @@ data class TopicForPipeline(
     val pipelineName: String,
 )
 
+private val logger = noCoLogger(Pipeline::class)
+
 fun stepFor(
     builder: StreamsBuilder,
     pipelineName: String,
@@ -47,60 +50,68 @@ fun stepFor(
     kafkaDomainParams: KafkaDomainParams,
 ): PipelineStep? {
     val triggerTopicsToTensors = parseTriggers(triggerSources)
-    return when (val result = parseSources(sources)) {
-        is SourceProjection.Empty -> null
-        is SourceProjection.Single -> Chainer(
-            builder,
-            result.topicForPipeline,
-            TopicForPipeline(topicName = sink.topicName, pipelineName = sink.pipelineName),
-            null,
-            pipelineName,
-            tensorMap,
-            batchProperties,
-            kafkaDomainParams,
-            triggerTopicsToTensors.keys,
-            triggerJoinType,
-            triggerTopicsToTensors
-        )
-        is SourceProjection.SingleSubset -> Chainer(
-            builder,
-            result.topicForPipeline,
-            TopicForPipeline(topicName = sink.topicName, pipelineName = sink.pipelineName),
-            result.tensors,
-            pipelineName,
-            tensorMap,
-            batchProperties,
-            kafkaDomainParams,
-            triggerTopicsToTensors.keys,
-            triggerJoinType,
-            triggerTopicsToTensors
-        )
-        is SourceProjection.Many -> Joiner(
-            builder,
-            result.topicNames,
-            TopicForPipeline(topicName = sink.topicName, pipelineName = sink.pipelineName),
-            null,
-            pipelineName,
-            tensorMap,
-            kafkaDomainParams,
-            joinType,
-            triggerTopicsToTensors.keys,
-            triggerJoinType,
-            triggerTopicsToTensors
-        )
-        is SourceProjection.ManySubsets -> Joiner(
-            builder,
-            result.tensorsByTopic.keys,
-            TopicForPipeline(topicName = sink.topicName, pipelineName = sink.pipelineName),
-            result.tensorsByTopic,
-            pipelineName,
-            tensorMap,
-            kafkaDomainParams,
-            joinType,
-            triggerTopicsToTensors.keys,
-            triggerJoinType,
-            triggerTopicsToTensors
-        )
+    logger.info("Stepping for builder=$builder pipelineName=$pipelineName")
+    try {
+        return when (val result = parseSources(sources)) {
+            is SourceProjection.Empty -> null
+            is SourceProjection.Single -> Chainer(
+                builder,
+                result.topicForPipeline,
+                TopicForPipeline(topicName = sink.topicName, pipelineName = sink.pipelineName),
+                null,
+                pipelineName,
+                tensorMap,
+                batchProperties,
+                kafkaDomainParams,
+                triggerTopicsToTensors.keys,
+                triggerJoinType,
+                triggerTopicsToTensors
+            )
+
+            is SourceProjection.SingleSubset -> Chainer(
+                builder,
+                result.topicForPipeline,
+                TopicForPipeline(topicName = sink.topicName, pipelineName = sink.pipelineName),
+                result.tensors,
+                pipelineName,
+                tensorMap,
+                batchProperties,
+                kafkaDomainParams,
+                triggerTopicsToTensors.keys,
+                triggerJoinType,
+                triggerTopicsToTensors
+            )
+
+            is SourceProjection.Many -> Joiner(
+                builder,
+                result.topicNames,
+                TopicForPipeline(topicName = sink.topicName, pipelineName = sink.pipelineName),
+                null,
+                pipelineName,
+                tensorMap,
+                kafkaDomainParams,
+                joinType,
+                triggerTopicsToTensors.keys,
+                triggerJoinType,
+                triggerTopicsToTensors
+            )
+
+            is SourceProjection.ManySubsets -> Joiner(
+                builder,
+                result.tensorsByTopic.keys,
+                TopicForPipeline(topicName = sink.topicName, pipelineName = sink.pipelineName),
+                result.tensorsByTopic,
+                pipelineName,
+                tensorMap,
+                kafkaDomainParams,
+                joinType,
+                triggerTopicsToTensors.keys,
+                triggerJoinType,
+                triggerTopicsToTensors
+            )
+        }
+    } catch (e: Exception) {
+        logger.info("Can't step for $e"}
     }
 }
 
@@ -114,43 +125,71 @@ sealed class SourceProjection {
 }
 
 fun parseTriggers(sources: List<PipelineTopic>): Map<TopicForPipeline,Set<TensorName>> {
-    return sources
-        .map { parseSource(it) }
-        .groupBy(keySelector = { it.first+":"+it.third }, valueTransform = { it.second })
-        .mapValues { it.value.filterNotNull().toSet() }
-        .map { TopicTensors(TopicForPipeline(topicName = it.key.split(":")[0], pipelineName = it.key.split(":")[1]), it.value) }
-        .associate {it.topicForPipeline to it.tensors }
+    logger.info("Parsing triggers $sources")
+    try {
+        return sources
+            .map { parseSource(it) }
+            .groupBy(keySelector = { it.first + ":" + it.third }, valueTransform = { it.second })
+            .mapValues { it.value.filterNotNull().toSet() }
+            .map {
+                TopicTensors(
+                    TopicForPipeline(topicName = it.key.split(":")[0], pipelineName = it.key.split(":")[1]),
+                    it.value
+                )
+            }
+            .associate { it.topicForPipeline to it.tensors }
+    } catch (e: Exception) {
+        logger.info("Can't parse triggers $e")
+    }
 }
 
 fun parseSources(sources: List<PipelineTopic>): SourceProjection {
-    val topicsAndTensors = sources
-        .map { parseSource(it) }
-        .groupBy(keySelector = { it.first+":"+it.third }, valueTransform = { it.second })
-        .mapValues { it.value.filterNotNull().toSet() }
-        .map { TopicTensors(TopicForPipeline(topicName = it.key.split(":")[0], pipelineName = it.key.split(":")[1]), it.value) }
+    logger.info("Parsing sources $sources")
+    try {
+        val topicsAndTensors = sources
+            .map { parseSource(it) }
+            .groupBy(keySelector = { it.first + ":" + it.third }, valueTransform = { it.second })
+            .mapValues { it.value.filterNotNull().toSet() }
+            .map {
+                TopicTensors(
+                    TopicForPipeline(topicName = it.key.split(":")[0], pipelineName = it.key.split(":")[1]),
+                    it.value
+                )
+            }
 
-    return when {
-        topicsAndTensors.isEmpty() -> SourceProjection.Empty
-        topicsAndTensors.size == 1 && topicsAndTensors.first().tensors.isEmpty() ->
-            SourceProjection.Single(topicsAndTensors.first().topicForPipeline)
-        topicsAndTensors.size == 1 ->
-            SourceProjection.SingleSubset(
-                topicsAndTensors.first().topicForPipeline,
-                topicsAndTensors.first().tensors,
-            )
-        topicsAndTensors.all { it.tensors.isEmpty() } ->
-            SourceProjection.Many(topicsAndTensors.map { it.topicForPipeline }.toSet())
-        else ->
-            SourceProjection.ManySubsets(
-                topicsAndTensors.associate { it.topicForPipeline to it.tensors },
-            )
+        return when {
+            topicsAndTensors.isEmpty() -> SourceProjection.Empty
+            topicsAndTensors.size == 1 && topicsAndTensors.first().tensors.isEmpty() ->
+                SourceProjection.Single(topicsAndTensors.first().topicForPipeline)
+
+            topicsAndTensors.size == 1 ->
+                SourceProjection.SingleSubset(
+                    topicsAndTensors.first().topicForPipeline,
+                    topicsAndTensors.first().tensors,
+                )
+
+            topicsAndTensors.all { it.tensors.isEmpty() } ->
+                SourceProjection.Many(topicsAndTensors.map { it.topicForPipeline }.toSet())
+
+            else ->
+                SourceProjection.ManySubsets(
+                    topicsAndTensors.associate { it.topicForPipeline to it.tensors },
+                )
+        }
+    } catch (e: Exception) {
+        logger.info("Can't parse sources $e")
     }
 }
 
 fun parseSource(source: PipelineTopic): Triple<TopicName, TensorName?, String> {
-    return Triple(
-        source.topicName,
-        if (source.tensor == "") null else source.tensor,
-        source.pipelineName,
-    )
+    logger.info("Parsing source $source")
+    try {
+        return Triple(
+            source.topicName,
+            if (source.tensor == "") null else source.tensor,
+            source.pipelineName,
+        )
+    } catch (e: Exception) {
+        logger.info("Can't parse source $e")
+    }
 }

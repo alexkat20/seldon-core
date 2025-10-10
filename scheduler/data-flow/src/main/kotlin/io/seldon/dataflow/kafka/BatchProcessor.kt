@@ -43,6 +43,7 @@ class BatchProcessor(private val threshold: Int) : Transformer<String, ModelInfe
     }
 
     override fun init(context: ProcessorContext) {
+        logger.info("Initializing context: $context")
         this.ctx = context
     }
 
@@ -50,61 +51,72 @@ class BatchProcessor(private val threshold: Int) : Transformer<String, ModelInfe
         val stateStoreKey = "random-batch-id"
         var batchedRequest = value
         val reqBytes = aggregateStore.putIfAbsent(stateStoreKey, value.toByteArray())
-        if (reqBytes != null) {
-            batchedRequest = merge(listOf(ModelInferRequest.parseFrom(reqBytes), value))
-            aggregateStore.put(stateStoreKey, batchedRequest.toByteArray())
-        }
-        val batchSize = batchedRequest.getInputs(0).getShape(0)
-        val returnValue = when {
-            batchSize >= threshold -> {
-                aggregateStore.delete(stateStoreKey)
-                KeyValue.pair(key, batchedRequest)
+        logger.info("Transforming model inference request $key, $value")
+        try {
+            if (reqBytes != null) {
+                batchedRequest = merge(listOf(ModelInferRequest.parseFrom(reqBytes), value))
+                aggregateStore.put(stateStoreKey, batchedRequest.toByteArray())
             }
-            else -> null
+            val batchSize = batchedRequest.getInputs(0).getShape(0)
+            val returnValue = when {
+                batchSize >= threshold -> {
+                    aggregateStore.delete(stateStoreKey)
+                    KeyValue.pair(key, batchedRequest)
+                }
+
+                else -> null
+            }
+            return returnValue
+        } catch (e: Exception) {
+            logger.info("Can't transform $e")
         }
-        return returnValue
     }
 
     private fun merge(requests: List<ModelInferRequest>): ModelInferRequest {
-        val tensorNames = requests
-            .flatMap { it.inputsList }
-            .groupBy { it.name }
-            .mapValues { (k, v) ->
-                val batchSize = v.sumOf { it.getShape(0) }
-                val dataShape = v.first().shapeList.drop(1)
-                val shape = mutableListOf(batchSize) + dataShape
-                val parameters = mutableMapOf<String, InferParameter>()
-                v.map { it.parametersMap }.forEach {parameters.putAll(it)}
-                InferInputTensor
-                    .newBuilder()
-                    .setName(k)
-                    .addAllShape(shape)
-                    .putAllParameters(parameters)
-                    .setContents(
-                        InferTensorContents
-                            .newBuilder()
-                            .addAllIntContents(v.flatMap { it.contents.intContentsList })
-                            .addAllInt64Contents(v.flatMap { it.contents.int64ContentsList })
-                            .addAllFp32Contents(v.flatMap { it.contents.fp32ContentsList })
-                            .addAllFp64Contents(v.flatMap { it.contents.fp64ContentsList })
-                            .addAllBoolContents(v.flatMap { it.contents.boolContentsList })
-                            .addAllBytesContents(v.flatMap { it.contents.bytesContentsList })
-                            .addAllUintContents(v.flatMap { it.contents.uintContentsList })
-                            .addAllUint64Contents(v.flatMap { it.contents.uint64ContentsList })
-                            .build()
-                    )
-                    .setDatatype(v.first().datatype)
-                    .build()
-            }
-        val batchReferenceRequest = requests.last()
-        return ModelInferRequest
-            .newBuilder()
-            .setId(batchReferenceRequest.id)
-            .setModelName(batchReferenceRequest.modelName)
-            .setModelVersion(batchReferenceRequest.modelVersion)
-            .putAllParameters(batchReferenceRequest.parametersMap)
-            .addAllInputs(tensorNames.values)
-            .build()
+        logger.info("Merging requests: $requests")
+        try {
+            val tensorNames = requests
+                .flatMap { it.inputsList }
+                .groupBy { it.name }
+                .mapValues { (k, v) ->
+                    val batchSize = v.sumOf { it.getShape(0) }
+                    val dataShape = v.first().shapeList.drop(1)
+                    val shape = mutableListOf(batchSize) + dataShape
+                    val parameters = mutableMapOf<String, InferParameter>()
+                    v.map { it.parametersMap }.forEach { parameters.putAll(it) }
+                    InferInputTensor
+                        .newBuilder()
+                        .setName(k)
+                        .addAllShape(shape)
+                        .putAllParameters(parameters)
+                        .setContents(
+                            InferTensorContents
+                                .newBuilder()
+                                .addAllIntContents(v.flatMap { it.contents.intContentsList })
+                                .addAllInt64Contents(v.flatMap { it.contents.int64ContentsList })
+                                .addAllFp32Contents(v.flatMap { it.contents.fp32ContentsList })
+                                .addAllFp64Contents(v.flatMap { it.contents.fp64ContentsList })
+                                .addAllBoolContents(v.flatMap { it.contents.boolContentsList })
+                                .addAllBytesContents(v.flatMap { it.contents.bytesContentsList })
+                                .addAllUintContents(v.flatMap { it.contents.uintContentsList })
+                                .addAllUint64Contents(v.flatMap { it.contents.uint64ContentsList })
+                                .build()
+                        )
+                        .setDatatype(v.first().datatype)
+                        .build()
+                }
+            val batchReferenceRequest = requests.last()
+            return ModelInferRequest
+                .newBuilder()
+                .setId(batchReferenceRequest.id)
+                .setModelName(batchReferenceRequest.modelName)
+                .setModelVersion(batchReferenceRequest.modelVersion)
+                .putAllParameters(batchReferenceRequest.parametersMap)
+                .addAllInputs(tensorNames.values)
+                .build()
+        } catch (e: Exception) {
+            logger.info("Can't merge requests: $e")
+        }
     }
 
     override fun close() {

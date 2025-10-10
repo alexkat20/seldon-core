@@ -47,31 +47,40 @@ class Pipeline(
     private val latch = CountDownLatch(1)
 
     fun start() {
-        if (kafkaDomainParams.useCleanState) {
-            streams.cleanUp()
-        }
-        logger.info {
-            "starting pipeline ${metadata.name} (${metadata.id})" +
-                    "\n" +
-                    topology.describe()
-        }
-        streams.setStateListener(this)
-        streams.start()
+        try {
+            if (kafkaDomainParams.useCleanState) {
+                streams.cleanUp()
+            }
+            logger.info {
+                "starting pipeline ${metadata.name} (${metadata.id})" +
+                        "\n" +
+                        topology.describe()
+            }
+            streams.setStateListener(this)
+            streams.start()
 
-        // Do not allow pipeline to be marked as ready until it has successfully rebalanced.
-        latch.await()
+            // Do not allow pipeline to be marked as ready until it has successfully rebalanced.
+            latch.await()
+        } catch (e: Exception) {
+            logger.info("Can't start pipeline $e")
+        }
     }
 
     fun stop() {
+        logger.info("Stopping streams")
         streams.close()
         // Does not clean up everything see https://issues.apache.org/jira/browse/KAFKA-13787
         streams.cleanUp()
     }
 
     override fun onChange(newState: KafkaStreams.State?, oldState: KafkaStreams.State?) {
-        logger.info { "pipeline ${metadata.name} (v${metadata.version}) changing to state $newState" }
-        if (newState == KafkaStreams.State.RUNNING) {
-            latch.countDown()
+        try {
+            logger.info { "pipeline ${metadata.name} (v${metadata.version}) changing to state $newState" }
+            if (newState == KafkaStreams.State.RUNNING) {
+                latch.countDown()
+            }
+        } catch (e: Exception) {
+            logger.info("Can't change pipeline status $e")
         }
     }
 
@@ -96,24 +105,29 @@ class Pipeline(
             steps: List<PipelineStepUpdate>,
             kafkaDomainParams: KafkaDomainParams,
         ): Pair<Topology, Int> {
-            val builder = StreamsBuilder()
-            val topologySteps = steps
-                .mapNotNull {
-                    stepFor(
-                        builder,
-                        metadata.name,
-                        it.sourcesList,
-                        it.triggersList,
-                        it.tensorMapList,
-                        it.sink,
-                        it.inputJoinTy,
-                        it.triggersJoinTy,
-                        it.batch,
-                        kafkaDomainParams,
-                    )
-                }
-            val topology = builder.build()
-            return topology to topologySteps.size
+            logger.info("Building topology metadata=$metadata steps=$steps kafkaDomainParams=$kafkaDomainParams")
+            try {
+                val builder = StreamsBuilder()
+                val topologySteps = steps
+                    .mapNotNull {
+                        stepFor(
+                            builder,
+                            metadata.name,
+                            it.sourcesList,
+                            it.triggersList,
+                            it.tensorMapList,
+                            it.sink,
+                            it.inputJoinTy,
+                            it.triggersJoinTy,
+                            it.batch,
+                            kafkaDomainParams,
+                        )
+                    }
+                val topology = builder.build()
+                return topology to topologySteps.size
+            } catch (e: Exception) {
+                logger.info("Can't build topology $e")
+            }
         }
 
         private fun localiseKafkaProperties(
@@ -121,6 +135,7 @@ class Pipeline(
             metadata: PipelineMetadata,
             numSteps: Int,
         ): KafkaProperties {
+            logger.info("Localising kafka properties $kafkaProperties")
             return kafkaProperties
                 .withAppId(
                     HashUtils.hashIfLong(metadata.id),
@@ -131,6 +146,7 @@ class Pipeline(
         }
 
         private fun getNumThreadsFor(numSteps: Int): Int {
+            logger.info("Getting threads number")
             val scale = floor(log2(numSteps.toFloat()))
             return max(1, scale.toInt())
         }

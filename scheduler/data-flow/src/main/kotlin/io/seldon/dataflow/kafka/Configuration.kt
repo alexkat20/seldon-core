@@ -16,6 +16,7 @@ limitations under the License.
 
 package io.seldon.dataflow.kafka
 
+import io.klogging.noCoLogger
 import io.seldon.dataflow.kafka.security.KafkaSaslMechanisms
 import io.seldon.dataflow.kafka.security.SaslConfig
 import io.seldon.dataflow.mtls.CertificateConfig
@@ -56,103 +57,130 @@ val kafkaTopicConfig = { maxMessageSizeBytes: Int ->
     )
 }
 
+private val logger = noCoLogger(Pipeline::class)
+
 fun getKafkaAdminProperties(params: KafkaStreamsParams): KafkaAdminProperties {
-    return getSecurityProperties(params).apply {
-        this[StreamsConfig.BOOTSTRAP_SERVERS_CONFIG] = params.bootstrapServers
+    try {
+        logger.info("Getting Kafka Admin properties $params")
+        return getSecurityProperties(params).apply {
+            this[StreamsConfig.BOOTSTRAP_SERVERS_CONFIG] = params.bootstrapServers
+        }
+    } catch (e: Exception) {
+        logger.info("Can't get Kafka Admin properties $e")
     }
 }
 
 private fun getSecurityProperties(params: KafkaStreamsParams): Properties {
-    val authProperties = when (params.security.securityProtocol) {
-        SecurityProtocol.SSL -> getSslProperties(params)
-        SecurityProtocol.SASL_SSL -> getSaslProperties(params)
-        else -> Properties() // No authentication, so nothing to configure
-    }
+    try {
+        val authProperties = when (params.security.securityProtocol) {
+            SecurityProtocol.SSL -> getSslProperties(params)
+            SecurityProtocol.SASL_SSL -> getSaslProperties(params)
+            else -> Properties() // No authentication, so nothing to configure
+        }
+        logger.info("Getting security properties $params")
 
-    return authProperties.apply {
-        this[StreamsConfig.SECURITY_PROTOCOL_CONFIG] = params.security.securityProtocol.toString()
+        return authProperties.apply {
+            this[StreamsConfig.SECURITY_PROTOCOL_CONFIG] = params.security.securityProtocol.toString()
+        }
+    } catch (e: Exception) {
+        logger.info("Can't get security properties $e")
     }
 }
 
 private fun getSslProperties(params: KafkaStreamsParams): Properties {
-    val certConfig = params.security.certConfig
+    try {
+        val certConfig = params.security.certConfig
 
-    if (certConfig.brokerSecret != "" || certConfig.clientSecret != "") {
-        K8sCertSecretsProvider.downloadCertsFromSecrets(certConfig)
-    }
-
-    return Properties().apply {
-        val trustStoreConfig = Provider.trustStoreFromCertificates(certConfig)
-        this[SslConfigs.SSL_TRUSTSTORE_LOCATION_CONFIG] = trustStoreConfig.trustStoreLocation
-        this[SslConfigs.SSL_TRUSTSTORE_PASSWORD_CONFIG] = trustStoreConfig.trustStorePassword
-
-        if (certConfig.clientSecret.isNotEmpty()) {
-            val keyStoreConfig = Provider.keyStoreFromCertificates(certConfig)
-            this[SslConfigs.SSL_KEYSTORE_LOCATION_CONFIG] = keyStoreConfig.keyStoreLocation
-            this[SslConfigs.SSL_KEYSTORE_PASSWORD_CONFIG] = keyStoreConfig.keyStorePassword
-            this[SslConfigs.SSL_KEY_PASSWORD_CONFIG] = keyStoreConfig.keyStorePassword
+        if (certConfig.brokerSecret != "" || certConfig.clientSecret != "") {
+            K8sCertSecretsProvider.downloadCertsFromSecrets(certConfig)
         }
+        logger.info("Getting ssl properties $params")
 
-        this[SslConfigs.SSL_ENDPOINT_IDENTIFICATION_ALGORITHM_CONFIG] = certConfig.endpointIdentificationAlgorithm
+        return Properties().apply {
+            val trustStoreConfig = Provider.trustStoreFromCertificates(certConfig)
+            this[SslConfigs.SSL_TRUSTSTORE_LOCATION_CONFIG] = trustStoreConfig.trustStoreLocation
+            this[SslConfigs.SSL_TRUSTSTORE_PASSWORD_CONFIG] = trustStoreConfig.trustStorePassword
+
+            if (certConfig.clientSecret.isNotEmpty()) {
+                val keyStoreConfig = Provider.keyStoreFromCertificates(certConfig)
+                this[SslConfigs.SSL_KEYSTORE_LOCATION_CONFIG] = keyStoreConfig.keyStoreLocation
+                this[SslConfigs.SSL_KEYSTORE_PASSWORD_CONFIG] = keyStoreConfig.keyStorePassword
+                this[SslConfigs.SSL_KEY_PASSWORD_CONFIG] = keyStoreConfig.keyStorePassword
+            }
+
+            this[SslConfigs.SSL_ENDPOINT_IDENTIFICATION_ALGORITHM_CONFIG] = certConfig.endpointIdentificationAlgorithm
+        }
+    } catch (e: Exception) {
+        logger.info("Can't get ssl properties $e")
     }
 }
 
 private fun getSaslProperties(params: KafkaStreamsParams): Properties {
-    return Properties().apply {
-        if (params.security.certConfig.brokerSecret != "") {
-            K8sCertSecretsProvider.downloadCertsFromSecrets(params.security.certConfig)
+    logger.info("Getting sasl properties $params")
+    try {
+        return Properties().apply {
+            if (params.security.certConfig.brokerSecret != "") {
+                K8sCertSecretsProvider.downloadCertsFromSecrets(params.security.certConfig)
+            }
+
+            this[SslConfigs.SSL_ENDPOINT_IDENTIFICATION_ALGORITHM_CONFIG] =
+                params.security.certConfig.endpointIdentificationAlgorithm
+
+            val trustStoreConfig = Provider.trustStoreFromCertificates(params.security.certConfig)
+            this[SslConfigs.SSL_TRUSTSTORE_LOCATION_CONFIG] = trustStoreConfig.trustStoreLocation
+            this[SslConfigs.SSL_TRUSTSTORE_PASSWORD_CONFIG] = trustStoreConfig.trustStorePassword
+
+            val password = K8sPasswordSecretsProvider.downloadPasswordFromSecret(params.security.saslConfig)
+            this[SaslConfigs.SASL_MECHANISM] = params.security.saslConfig.mechanism.toString()
+            this[SaslConfigs.SASL_JAAS_CONFIG] = when (params.security.saslConfig.mechanism) {
+                KafkaSaslMechanisms.PLAIN ->
+                    "org.apache.kafka.common.security.plain.PlainLoginModule required" +
+                            """ username="${params.security.saslConfig.username}"""" +
+                            """ password="$password";"""
+
+                KafkaSaslMechanisms.SCRAM_SHA_256,
+                KafkaSaslMechanisms.SCRAM_SHA_512 ->
+                    "org.apache.kafka.common.security.scram.ScramLoginModule required" +
+                            """ username="${params.security.saslConfig.username}"""" +
+                            """ password="$password";"""
+            }
         }
-
-        this[SslConfigs.SSL_ENDPOINT_IDENTIFICATION_ALGORITHM_CONFIG] =
-            params.security.certConfig.endpointIdentificationAlgorithm
-
-        val trustStoreConfig = Provider.trustStoreFromCertificates(params.security.certConfig)
-        this[SslConfigs.SSL_TRUSTSTORE_LOCATION_CONFIG] = trustStoreConfig.trustStoreLocation
-        this[SslConfigs.SSL_TRUSTSTORE_PASSWORD_CONFIG] = trustStoreConfig.trustStorePassword
-
-        val password = K8sPasswordSecretsProvider.downloadPasswordFromSecret(params.security.saslConfig)
-        this[SaslConfigs.SASL_MECHANISM] = params.security.saslConfig.mechanism.toString()
-        this[SaslConfigs.SASL_JAAS_CONFIG] = when (params.security.saslConfig.mechanism) {
-            KafkaSaslMechanisms.PLAIN ->
-                "org.apache.kafka.common.security.plain.PlainLoginModule required" +
-                        """ username="${params.security.saslConfig.username}"""" +
-                        """ password="$password";"""
-            KafkaSaslMechanisms.SCRAM_SHA_256,
-            KafkaSaslMechanisms.SCRAM_SHA_512 ->
-                "org.apache.kafka.common.security.scram.ScramLoginModule required" +
-                        """ username="${params.security.saslConfig.username}"""" +
-                        """ password="$password";"""
-        }
+    } catch (e: Exception) {
+        logger.info("Can't get ssl properties $e")
     }
 }
 
 fun getKafkaProperties(params: KafkaStreamsParams): KafkaProperties {
     // See https://docs.confluent.io/platform/current/streams/developer-guide/config-streams.html
+    logger.info("Getting Kafka properties $params")
+    try {
+        return getSecurityProperties(params).apply {
+            // TODO - add version to app ID?  (From env var.)
+            this[StreamsConfig.APPLICATION_ID_CONFIG] = "seldon-dataflow"
+            this[StreamsConfig.BOOTSTRAP_SERVERS_CONFIG] = params.bootstrapServers
+            this[StreamsConfig.PROCESSING_GUARANTEE_CONFIG] = StreamsConfig.AT_LEAST_ONCE
+            this[StreamsConfig.NUM_STREAM_THREADS_CONFIG] = 1
+            this[StreamsConfig.SEND_BUFFER_CONFIG] = params.maxMessageSizeBytes
+            this[StreamsConfig.RECEIVE_BUFFER_CONFIG] = params.maxMessageSizeBytes
 
-    return getSecurityProperties(params).apply {
-        // TODO - add version to app ID?  (From env var.)
-        this[StreamsConfig.APPLICATION_ID_CONFIG] = "seldon-dataflow"
-        this[StreamsConfig.BOOTSTRAP_SERVERS_CONFIG] = params.bootstrapServers
-        this[StreamsConfig.PROCESSING_GUARANTEE_CONFIG] = StreamsConfig.AT_LEAST_ONCE
-        this[StreamsConfig.NUM_STREAM_THREADS_CONFIG] = 1
-        this[StreamsConfig.SEND_BUFFER_CONFIG] = params.maxMessageSizeBytes
-        this[StreamsConfig.RECEIVE_BUFFER_CONFIG] = params.maxMessageSizeBytes
+            // Testing
+            this[StreamsConfig.REPLICATION_FACTOR_CONFIG] = params.replicationFactor
+            this[StreamsConfig.CACHE_MAX_BYTES_BUFFERING_CONFIG] = 0
+            this[StreamsConfig.COMMIT_INTERVAL_MS_CONFIG] = 10_000
 
-        // Testing
-        this[StreamsConfig.REPLICATION_FACTOR_CONFIG] = params.replicationFactor
-        this[StreamsConfig.CACHE_MAX_BYTES_BUFFERING_CONFIG] = 0
-        this[StreamsConfig.COMMIT_INTERVAL_MS_CONFIG] = 10_000
+            this[ConsumerConfig.AUTO_OFFSET_RESET_CONFIG] = "latest"
+            this[ConsumerConfig.MAX_PARTITION_FETCH_BYTES_CONFIG] = params.maxMessageSizeBytes
+            this[ConsumerConfig.FETCH_MAX_BYTES_CONFIG] = params.maxMessageSizeBytes
+            this[ConsumerConfig.SEND_BUFFER_CONFIG] = params.maxMessageSizeBytes
+            this[ConsumerConfig.RECEIVE_BUFFER_CONFIG] = params.maxMessageSizeBytes
+            this[ConsumerConfig.SESSION_TIMEOUT_MS_CONFIG] = 60_000
 
-        this[ConsumerConfig.AUTO_OFFSET_RESET_CONFIG] = "latest"
-        this[ConsumerConfig.MAX_PARTITION_FETCH_BYTES_CONFIG] = params.maxMessageSizeBytes
-        this[ConsumerConfig.FETCH_MAX_BYTES_CONFIG] = params.maxMessageSizeBytes
-        this[ConsumerConfig.SEND_BUFFER_CONFIG] = params.maxMessageSizeBytes
-        this[ConsumerConfig.RECEIVE_BUFFER_CONFIG] = params.maxMessageSizeBytes
-        this[ConsumerConfig.SESSION_TIMEOUT_MS_CONFIG] = 60_000
-
-        this[ProducerConfig.LINGER_MS_CONFIG] = 0
-        this[ProducerConfig.MAX_REQUEST_SIZE_CONFIG] = params.maxMessageSizeBytes
-        this[ProducerConfig.BUFFER_MEMORY_CONFIG] = params.maxMessageSizeBytes
+            this[ProducerConfig.LINGER_MS_CONFIG] = 0
+            this[ProducerConfig.MAX_REQUEST_SIZE_CONFIG] = params.maxMessageSizeBytes
+            this[ProducerConfig.BUFFER_MEMORY_CONFIG] = params.maxMessageSizeBytes
+        }
+    } catch (e: Exception) {
+        logger.info("Can't get Kafka properties $e")
     }
 }
 

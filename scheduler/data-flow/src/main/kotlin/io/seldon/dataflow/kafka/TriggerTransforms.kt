@@ -16,11 +16,14 @@ limitations under the License.
 
 package io.seldon.dataflow.kafka
 
+import io.klogging.noCoLogger
 import io.seldon.mlops.chainer.ChainerOuterClass
 import org.apache.kafka.streams.StreamsBuilder
 import org.apache.kafka.streams.kstream.JoinWindows
 import org.apache.kafka.streams.kstream.KStream
 import java.time.Duration
+
+private val logger = noCoLogger(Pipeline::class)
 
 fun addTriggerTopology(
     kafkaDomainParams: KafkaDomainParams,
@@ -31,11 +34,12 @@ fun addTriggerTopology(
     lastStream: KStream<RequestId, TRecord>,
     pending: KStream<RequestId, TRecord>? = null,
 ): KStream<RequestId, TRecord> {
+    logger.info("Adding trigger topology inputTopics=$inputTopics ")
     if (inputTopics.isEmpty()) {
         when (pending) {
             null -> return lastStream
             else -> return lastStream
-                 .join(
+                .join(
                     pending,
                     ::joinTriggerRequests,
                     JoinWindows.ofTimeDifferenceWithNoGrace(
@@ -111,5 +115,6 @@ fun addTriggerTopology(
 // <real-data> join <trigger1> join <trigger2> ...
 // However for triggers joined to triggers its ok to return anyone that is not null
 private fun joinTriggerRequests(left: ByteArray?, right: ByteArray?): ByteArray {
+    logger.info("Joining trigger requests left=$left right=$right")
     return left ?: right!!
 }
