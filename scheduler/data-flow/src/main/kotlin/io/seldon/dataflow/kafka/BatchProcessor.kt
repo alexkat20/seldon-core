@@ -66,11 +66,12 @@ class BatchProcessor(private val threshold: Int) : Transformer<String, ModelInfe
 
                 else -> null
             }
-            return returnValue
+
         } catch (e: Exception) {
             logger.info("Can't transform $e")
-            return returnValue
+            throw e
         }
+        return returnValue
     }
 
     private fun merge(requests: List<ModelInferRequest>): ModelInferRequest {
@@ -107,25 +108,19 @@ class BatchProcessor(private val threshold: Int) : Transformer<String, ModelInfe
                         .build()
                 }
             val batchReferenceRequest = requests.last()
-            return ModelInferRequest
-                .newBuilder()
-                .setId(batchReferenceRequest.id)
-                .setModelName(batchReferenceRequest.modelName)
-                .setModelVersion(batchReferenceRequest.modelVersion)
-                .putAllParameters(batchReferenceRequest.parametersMap)
-                .addAllInputs(tensorNames.values)
-                .build()
+
         } catch (e: Exception) {
             logger.info("Can't merge requests: $e")
-            return ModelInferRequest
-                .newBuilder()
-                .setId(batchReferenceRequest.id)
-                .setModelName(batchReferenceRequest.modelName)
-                .setModelVersion(batchReferenceRequest.modelVersion)
-                .putAllParameters(batchReferenceRequest.parametersMap)
-                .addAllInputs(tensorNames.values)
-                .build()
+            throw e
         }
+        return ModelInferRequest
+            .newBuilder()
+            .setId(batchReferenceRequest.id)
+            .setModelName(batchReferenceRequest.modelName)
+            .setModelVersion(batchReferenceRequest.modelVersion)
+            .putAllParameters(batchReferenceRequest.parametersMap)
+            .addAllInputs(tensorNames.values)
+            .build()
     }
 
     override fun close() {
