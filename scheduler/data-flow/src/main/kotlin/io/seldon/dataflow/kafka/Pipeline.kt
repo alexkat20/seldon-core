@@ -63,6 +63,7 @@ class Pipeline(
             latch.await()
         } catch (e: Exception) {
             logger.info("Can't start pipeline $e")
+            return null
         }
         return null
     }
@@ -82,6 +83,7 @@ class Pipeline(
             }
         } catch (e: Exception) {
             logger.info("Can't change pipeline status $e")
+            return null
         }
         return null
     }
@@ -129,6 +131,7 @@ class Pipeline(
                 return topology to topologySteps.size
             } catch (e: Exception) {
                 logger.info("Can't build topology $e")
+                return null
             }
             return null
         }

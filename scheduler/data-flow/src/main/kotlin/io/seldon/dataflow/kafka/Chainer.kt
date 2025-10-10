@@ -76,6 +76,7 @@ class Chainer(
                 .to(outputTopic.topicName, producerSerde)
         } catch (e: Exception) {
             logger.info("Can't build pass through stream $e")
+            return null
         }
         return null
     }
@@ -105,6 +106,7 @@ class Chainer(
                 .to(outputTopic.topicName, producerSerde)
         } catch (e: Exception) {
             logger.info("Can't build input output stream: $e")
+            return null
         }
         return null
     }
@@ -134,6 +136,7 @@ class Chainer(
                 .to(outputTopic.topicName, producerSerde)
         } catch (e: Exception) {
             logger.info("Can't build output output stream: $e")
+            return null
         }
         return null
     }
@@ -164,6 +167,7 @@ class Chainer(
                 .to(outputTopic.topicName, producerSerde)
         } catch (e: Exception) {
             logger.info("Can't build output input stream $e")
+            return null
         }
         return null
     }
@@ -194,6 +198,7 @@ class Chainer(
                 .to(outputTopic.topicName, producerSerde)
         } catch (e: Exception) {
             logger.info("Can't build output input stream $e")
+            return null
         }
         return null
     }

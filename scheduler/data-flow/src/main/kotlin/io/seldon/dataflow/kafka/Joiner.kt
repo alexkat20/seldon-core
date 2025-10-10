@@ -142,6 +142,7 @@ class Joiner(
             }
         } catch (e: Exception) {
             logger.info("Can't build topology $e")
+            return null
         }
         return null
     }
@@ -154,6 +155,7 @@ class Joiner(
                 .filterForPipeline(topic.pipelineName)
         } catch (e: Exception) {
             logger.info("Can't build pass through stream $e")
+            return null
         }
         return null
     }
@@ -171,6 +173,7 @@ class Joiner(
                 .marshallInferenceV2Response()
         } catch (e: Exception) {
             logger.info("Can't build input output stream $e")
+            return null
         }
         return null
     }
@@ -188,6 +191,7 @@ class Joiner(
                 .marshallInferenceV2Response()
         } catch (e: Exception) {
             logger.info("Can't build output output stream $e")
+            return null
         }
         return null
     }
@@ -205,6 +209,7 @@ class Joiner(
                 .marshallInferenceV2Request()
         } catch (e: Exception) {
             logger.info("Can't build output imput stream $e")
+            return null
         }
         return null
     }
@@ -222,6 +227,7 @@ class Joiner(
                 .marshallInferenceV2Request()
         } catch (e: Exception) {
             logger.info("Can't build input imput stream $e")
+            return null
         }
         return null
     }
@@ -254,6 +260,7 @@ class Joiner(
             return request.toByteArray()
         } catch (e: Exception) {
             logger.info("Can't join requests $e")
+            return null
         }
         return null
     }
@@ -286,6 +293,7 @@ class Joiner(
             return response.toByteArray()
         } catch (e: Exception) {
             logger.info("Can't join responses $e")
+            return null
         }
         return null
     }

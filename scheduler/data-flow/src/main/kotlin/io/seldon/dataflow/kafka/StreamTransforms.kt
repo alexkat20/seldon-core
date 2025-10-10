@@ -135,6 +135,7 @@ private fun convertToRequest(
             }.build()
     } catch (e: Exception) {
         logger.info("Can't convert to request $e")
+        return null
     }
     return null
 }
@@ -158,6 +159,7 @@ private fun convertOutputToInputTensor(
         return req.build()
     } catch (e: Exception) {
         logger.info("Can't convert output to input tensor $e")
+        return null
     }
     return null
 }
@@ -217,6 +219,7 @@ private fun filterRequest(
             }.build()
     } catch (e: Exception) {
         logger.info("Can't filter request $e")
+        return null
     }
     return null
 }
@@ -240,6 +243,7 @@ private fun createInputTensor(
         return req.build()
     } catch (e: Exception) {
         logger.info("Can't create input tensor $e")
+        return null
     }
     return null
 }
@@ -301,6 +305,7 @@ private fun filterResponse(
             }.build()
     } catch (e: Exception) {
         logger.info("Can't filter response $e")
+        return null
     }
     return null
 }
@@ -324,6 +329,7 @@ private fun createOutputTensor(
         return res.build()
     } catch (e: Exception) {
         logger.info("Can't create output tensor $e")
+        return null
     }
     return null
 }
@@ -386,6 +392,7 @@ private fun convertToResponse(
             }.build()
     } catch (e: Exception) {
         logger.info("Can't convert to response $e")
+        return null
     }
     return null
 }

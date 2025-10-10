@@ -69,6 +69,7 @@ class BatchProcessor(private val threshold: Int) : Transformer<String, ModelInfe
             return returnValue
         } catch (e: Exception) {
             logger.info("Can't transform $e")
+            return null
         }
         return null
     }
@@ -117,6 +118,7 @@ class BatchProcessor(private val threshold: Int) : Transformer<String, ModelInfe
                 .build()
         } catch (e: Exception) {
             logger.info("Can't merge requests: $e")
+            return null
         }
         return null
     }
