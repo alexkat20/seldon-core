@@ -47,7 +47,7 @@ class BatchProcessor(private val threshold: Int) : Transformer<String, ModelInfe
         this.ctx = context
     }
 
-    override fun transform(key: String, value: ModelInferRequest): TBatchRequest {
+    override fun transform(key: String, value: ModelInferRequest?): TBatchRequest {
         val stateStoreKey = "random-batch-id"
         var batchedRequest = value
         val reqBytes = aggregateStore.putIfAbsent(stateStoreKey, value.toByteArray())
