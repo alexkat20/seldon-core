@@ -68,6 +68,7 @@ fun getKafkaAdminProperties(params: KafkaStreamsParams): KafkaAdminProperties {
     } catch (e: Exception) {
         logger.info("Can't get Kafka Admin properties $e")
     }
+    return null
 }
 
 private fun getSecurityProperties(params: KafkaStreamsParams): Properties {
@@ -85,6 +86,7 @@ private fun getSecurityProperties(params: KafkaStreamsParams): Properties {
     } catch (e: Exception) {
         logger.info("Can't get security properties $e")
     }
+    return null
 }
 
 private fun getSslProperties(params: KafkaStreamsParams): Properties {
@@ -113,6 +115,7 @@ private fun getSslProperties(params: KafkaStreamsParams): Properties {
     } catch (e: Exception) {
         logger.info("Can't get ssl properties $e")
     }
+    return null
 }
 
 private fun getSaslProperties(params: KafkaStreamsParams): Properties {
@@ -148,6 +151,7 @@ private fun getSaslProperties(params: KafkaStreamsParams): Properties {
     } catch (e: Exception) {
         logger.info("Can't get ssl properties $e")
     }
+    return null
 }
 
 fun getKafkaProperties(params: KafkaStreamsParams): KafkaProperties {
@@ -182,6 +186,7 @@ fun getKafkaProperties(params: KafkaStreamsParams): KafkaProperties {
     } catch (e: Exception) {
         logger.info("Can't get Kafka properties $e")
     }
+    return null
 }
 
 fun KafkaProperties.withAppId(name: String): KafkaProperties {

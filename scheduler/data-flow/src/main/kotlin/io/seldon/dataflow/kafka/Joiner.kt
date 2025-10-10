@@ -143,6 +143,7 @@ class Joiner(
         } catch (e: Exception) {
             logger.info("Can't build topology $e")
         }
+        return null
     }
 
     private fun buildPassThroughStream(topic: TopicForPipeline, builder: StreamsBuilder): KStream<RequestId, TRecord> {
@@ -154,6 +155,7 @@ class Joiner(
         } catch (e: Exception) {
             logger.info("Can't build pass through stream $e")
         }
+        return null
     }
 
     private fun buildInputOutputStream(topic: TopicForPipeline, builder: StreamsBuilder): KStream<RequestId, TRecord> {
@@ -170,6 +172,7 @@ class Joiner(
         } catch (e: Exception) {
             logger.info("Can't build input output stream $e")
         }
+        return null
     }
 
     private fun buildOutputOutputStream(topic: TopicForPipeline, builder: StreamsBuilder): KStream<RequestId, TRecord> {
@@ -186,6 +189,7 @@ class Joiner(
         } catch (e: Exception) {
             logger.info("Can't build output output stream $e")
         }
+        return null
     }
 
     private fun buildOutputInputStream(topic: TopicForPipeline, builder: StreamsBuilder): KStream<RequestId, TRecord> {
@@ -202,6 +206,7 @@ class Joiner(
         } catch (e: Exception) {
             logger.info("Can't build output imput stream $e")
         }
+        return null
     }
 
     private fun buildInputInputStream(topic: TopicForPipeline, builder: StreamsBuilder): KStream<RequestId, TRecord> {
@@ -218,6 +223,7 @@ class Joiner(
         } catch (e: Exception) {
             logger.info("Can't build input imput stream $e")
         }
+        return null
     }
 
     private fun joinRequests(left: ByteArray?, right: ByteArray?): ByteArray {
@@ -249,6 +255,7 @@ class Joiner(
         } catch (e: Exception) {
             logger.info("Can't join requests $e")
         }
+        return null
     }
 
     private fun joinResponses(left: ByteArray?, right: ByteArray?): ByteArray {
@@ -280,6 +287,7 @@ class Joiner(
         } catch (e: Exception) {
             logger.info("Can't join responses $e")
         }
+        return null
     }
 
     companion object {

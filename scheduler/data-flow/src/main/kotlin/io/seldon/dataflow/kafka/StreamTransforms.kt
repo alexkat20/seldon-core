@@ -136,6 +136,7 @@ private fun convertToRequest(
     } catch (e: Exception) {
         logger.info("Can't convert to request $e")
     }
+    return null
 }
 
 private fun convertOutputToInputTensor(
@@ -158,6 +159,7 @@ private fun convertOutputToInputTensor(
     } catch (e: Exception) {
         logger.info("Can't convert output to input tensor $e")
     }
+    return null
 }
 
 fun <T> KStream<T, ModelInferRequest>.filterRequests(
@@ -216,6 +218,7 @@ private fun filterRequest(
     } catch (e: Exception) {
         logger.info("Can't filter request $e")
     }
+    return null
 }
 
 private fun createInputTensor(
@@ -238,6 +241,7 @@ private fun createInputTensor(
     } catch (e: Exception) {
         logger.info("Can't create input tensor $e")
     }
+    return null
 }
 
 
@@ -298,6 +302,7 @@ private fun filterResponse(
     } catch (e: Exception) {
         logger.info("Can't filter response $e")
     }
+    return null
 }
 
 private fun createOutputTensor(
@@ -320,6 +325,7 @@ private fun createOutputTensor(
     } catch (e: Exception) {
         logger.info("Can't create output tensor $e")
     }
+    return null
 }
 
 fun <T> KStream<T, ModelInferRequest>.convertToResponse(
@@ -381,6 +387,7 @@ private fun convertToResponse(
     } catch (e: Exception) {
         logger.info("Can't convert to response $e")
     }
+    return null
 }
 
 private fun convertInputToOutputTensor(
@@ -403,4 +410,5 @@ private fun convertInputToOutputTensor(
     } catch (e: Exception) {
         logger.info("Can't convert input to output tensor $e")
     }
+    return null
 }

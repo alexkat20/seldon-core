@@ -113,6 +113,7 @@ fun stepFor(
     } catch (e: Exception) {
         logger.info("Can't step for $e"}
     }
+    return null
 }
 
 
@@ -141,6 +142,7 @@ fun parseTriggers(sources: List<PipelineTopic>): Map<TopicForPipeline,Set<Tensor
     } catch (e: Exception) {
         logger.info("Can't parse triggers $e")
     }
+    return null
 }
 
 fun parseSources(sources: List<PipelineTopic>): SourceProjection {
@@ -179,6 +181,7 @@ fun parseSources(sources: List<PipelineTopic>): SourceProjection {
     } catch (e: Exception) {
         logger.info("Can't parse sources $e")
     }
+    return null
 }
 
 fun parseSource(source: PipelineTopic): Triple<TopicName, TensorName?, String> {
@@ -192,4 +195,5 @@ fun parseSource(source: PipelineTopic): Triple<TopicName, TensorName?, String> {
     } catch (e: Exception) {
         logger.info("Can't parse source $e")
     }
+    return null
 }

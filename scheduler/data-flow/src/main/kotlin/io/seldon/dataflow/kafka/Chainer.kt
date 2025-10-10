@@ -77,6 +77,7 @@ class Chainer(
         } catch (e: Exception) {
             logger.info("Can't build pass through stream $e")
         }
+        return null
     }
 
     private fun buildInputOutputStream(builder: StreamsBuilder) {
@@ -105,6 +106,7 @@ class Chainer(
         } catch (e: Exception) {
             logger.info("Can't build input output stream: $e")
         }
+        return null
     }
 
     private fun buildOutputOutputStream(builder: StreamsBuilder) {
@@ -133,6 +135,7 @@ class Chainer(
         } catch (e: Exception) {
             logger.info("Can't build output output stream: $e")
         }
+        return null
     }
 
     private fun buildOutputInputStream(builder: StreamsBuilder) {
@@ -162,6 +165,7 @@ class Chainer(
         } catch (e: Exception) {
             logger.info("Can't build output input stream $e")
         }
+        return null
     }
 
     private fun buildInputInputStream(builder: StreamsBuilder) {
@@ -191,6 +195,7 @@ class Chainer(
         } catch (e: Exception) {
             logger.info("Can't build output input stream $e")
         }
+        return null
     }
 
     companion object {

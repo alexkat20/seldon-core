@@ -64,6 +64,7 @@ class Pipeline(
         } catch (e: Exception) {
             logger.info("Can't start pipeline $e")
         }
+        return null
     }
 
     fun stop() {
@@ -82,6 +83,7 @@ class Pipeline(
         } catch (e: Exception) {
             logger.info("Can't change pipeline status $e")
         }
+        return null
     }
 
     companion object {
@@ -128,6 +130,7 @@ class Pipeline(
             } catch (e: Exception) {
                 logger.info("Can't build topology $e")
             }
+            return null
         }
 
         private fun localiseKafkaProperties(
