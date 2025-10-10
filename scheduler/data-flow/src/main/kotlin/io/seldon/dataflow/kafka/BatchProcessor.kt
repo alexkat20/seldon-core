@@ -47,7 +47,7 @@ class BatchProcessor(private val threshold: Int) : Transformer<String, ModelInfe
         this.ctx = context
     }
 
-    override fun transform(key: String, value: ModelInferRequest?): TBatchRequest {
+    override fun transform(key: String, value: ModelInferRequest): TBatchRequest {
         val stateStoreKey = "random-batch-id"
         var batchedRequest = value
         val reqBytes = aggregateStore.putIfAbsent(stateStoreKey, value.toByteArray())
@@ -70,7 +70,7 @@ class BatchProcessor(private val threshold: Int) : Transformer<String, ModelInfe
         return returnValue
     }
 
-    private fun merge(requests: List<ModelInferRequest>): ModelInferRequest? {
+    private fun merge(requests: List<ModelInferRequest>): ModelInferRequest {
         logger.info("Merging requests: $requests")
         val tensorNames = requests
             .flatMap { it.inputsList }
