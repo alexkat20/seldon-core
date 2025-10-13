@@ -28,8 +28,6 @@ import java.nio.file.Files
 import io.klogging.noCoLogger
 
 
-private val logger = noCoLogger(Pipeline::class)
-
 object K8sCertSecretsProvider {
 
     private val kubeConfigPath: String = System.getenv("HOME") + "/.kube/config"
@@ -42,7 +40,6 @@ object K8sCertSecretsProvider {
     }
 
     private fun extractCertAndStore(secret: V1Secret, path: FilePath) {
-        logger.info("Extracting cert and store on path $path")
         val keyFile = File(path)
         val keyData = secret.data?.get(keyFile.name)
         Files.createDirectories(keyFile.toPath().parent)
@@ -50,7 +47,6 @@ object K8sCertSecretsProvider {
     }
 
     fun downloadCertsFromSecrets(certs: CertificateConfig) {
-        logger.info("Downloading certs from secrets $certs")
         val client: ApiClient = getApiClient()
         Configuration.setDefaultApiClient(client)
 
