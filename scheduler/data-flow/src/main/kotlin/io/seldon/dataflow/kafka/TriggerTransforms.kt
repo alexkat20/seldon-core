@@ -34,7 +34,7 @@ fun addTriggerTopology(
     lastStream: KStream<RequestId, TRecord>,
     pending: KStream<RequestId, TRecord>? = null,
 ): KStream<RequestId, TRecord> {
-    logger.info("Adding trigger topology inputTopics=$inputTopics ")
+    logger.info("Started adding trigger topology inputTopics=$inputTopics")
     if (inputTopics.isEmpty()) {
         when (pending) {
             null -> return lastStream

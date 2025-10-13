@@ -47,25 +47,19 @@ class Pipeline(
     private val latch = CountDownLatch(1)
 
     fun start() {
-        try {
-            if (kafkaDomainParams.useCleanState) {
-                streams.cleanUp()
-            }
-            logger.info {
-                "starting pipeline ${metadata.name} (${metadata.id})" +
-                        "\n" +
-                        topology.describe()
-            }
-            streams.setStateListener(this)
-            streams.start()
-
-            // Do not allow pipeline to be marked as ready until it has successfully rebalanced.
-            latch.await()
-        } catch (e: Exception) {
-            logger.info("Can't start pipeline $e")
-            return null
+        if (kafkaDomainParams.useCleanState) {
+            streams.cleanUp()
         }
-        return null
+        logger.info {
+            "starting pipeline ${metadata.name} (${metadata.id})" +
+                    "\n" +
+                    topology.describe()
+        }
+        streams.setStateListener(this)
+        streams.start()
+
+        // Do not allow pipeline to be marked as ready until it has successfully rebalanced.
+        latch.await()
     }
 
     fun stop() {
@@ -76,16 +70,10 @@ class Pipeline(
     }
 
     override fun onChange(newState: KafkaStreams.State?, oldState: KafkaStreams.State?) {
-        try {
-            logger.info { "pipeline ${metadata.name} (v${metadata.version}) changing to state $newState" }
-            if (newState == KafkaStreams.State.RUNNING) {
-                latch.countDown()
-            }
-        } catch (e: Exception) {
-            logger.info("Can't change pipeline status $e")
-            return null
+        logger.info { "pipeline ${metadata.name} (v${metadata.version}) changing to state $newState" }
+        if (newState == KafkaStreams.State.RUNNING) {
+            latch.countDown()
         }
-        return null
     }
 
     companion object {
@@ -110,30 +98,24 @@ class Pipeline(
             kafkaDomainParams: KafkaDomainParams,
         ): Pair<Topology, Int> {
             logger.info("Building topology metadata=$metadata steps=$steps kafkaDomainParams=$kafkaDomainParams")
-            try {
-                val builder = StreamsBuilder()
-                val topologySteps = steps
-                    .mapNotNull {
-                        stepFor(
-                            builder,
-                            metadata.name,
-                            it.sourcesList,
-                            it.triggersList,
-                            it.tensorMapList,
-                            it.sink,
-                            it.inputJoinTy,
-                            it.triggersJoinTy,
-                            it.batch,
-                            kafkaDomainParams,
-                        )
-                    }
-                val topology = builder.build()
-                return topology to topologySteps.size
-            } catch (e: Exception) {
-                logger.info("Can't build topology $e")
-                return null
-            }
-            return null
+            val builder = StreamsBuilder()
+            val topologySteps = steps
+                .mapNotNull {
+                    stepFor(
+                        builder,
+                        metadata.name,
+                        it.sourcesList,
+                        it.triggersList,
+                        it.tensorMapList,
+                        it.sink,
+                        it.inputJoinTy,
+                        it.triggersJoinTy,
+                        it.batch,
+                        kafkaDomainParams,
+                    )
+                }
+            val topology = builder.build()
+            return topology to topologySteps.size
         }
 
         private fun localiseKafkaProperties(

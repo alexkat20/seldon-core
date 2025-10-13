@@ -63,239 +63,195 @@ class Joiner(
         pending: KStream<RequestId, TRecord>? = null,
     ): KStream<RequestId, TRecord> {
         logger.info("Starting building topology")
-        try {
-            if (inputTopics.isEmpty()) {
-                when (pending) {
-                    null -> throw IllegalArgumentException("cannot join zero streams")
-                    else -> return pending
-                }
+        if (inputTopics.isEmpty()) {
+            when (pending) {
+                null -> throw IllegalArgumentException("cannot join zero streams")
+                else -> return pending
             }
-
-            val topic = inputTopics.first()
-
-            val chainType = ChainType.create(topic.topicName, outputTopic.topicName)
-            logger.info("Creating stream ${chainType} for ${topic}->${outputTopic}")
-            val nextStream = when (chainType) {
-                ChainType.OUTPUT_INPUT -> buildOutputInputStream(topic, builder)
-                ChainType.INPUT_INPUT -> buildInputInputStream(topic, builder)
-                ChainType.OUTPUT_OUTPUT -> buildOutputOutputStream(topic, builder)
-                ChainType.INPUT_OUTPUT -> buildInputOutputStream(topic, builder)
-                else -> buildPassThroughStream(topic, builder)
-            }
-            val payloadJoiner = when (chainType) {
-                ChainType.OUTPUT_INPUT, ChainType.INPUT_INPUT -> ::joinRequests
-                ChainType.OUTPUT_OUTPUT, ChainType.INPUT_OUTPUT -> ::joinResponses
-                else -> throw Exception("Can't join custom data")
-            }
-
-            logger.info("Building topology topic=$topic chainType=$chainType nextStream=$nextStream payloadJoiner=$payloadJoiner")
-
-
-            when (joinType) {
-                PipelineJoinType.Any -> {
-                    val nextPending = pending
-                        ?.outerJoin(
-                            nextStream,
-                            payloadJoiner,
-                            //JoinWindows.ofTimeDifferenceAndGrace(Duration.ofMillis(1), Duration.ofMillis(1)),
-                            // Required because this "fix" causes outer joins to wait for next record to come in if all streams
-                            // don't produce a record during grace period. https://issues.apache.org/jira/browse/KAFKA-10847
-                            // Also see https://confluentcommunity.slack.com/archives/C6UJNMY67/p1649520904545229?thread_ts=1649324912.542999&cid=C6UJNMY67
-                            // Issue created at https://issues.apache.org/jira/browse/KAFKA-13813
-                            JoinWindows.of(Duration.ofMillis(1)),
-                            joinSerde,
-                        ) ?: nextStream
-
-
-                    return buildTopology(builder, inputTopics.minus(topic), nextPending)
-                }
-
-                PipelineJoinType.Outer -> {
-                    val nextPending = pending
-                        ?.outerJoin(
-                            nextStream,
-                            payloadJoiner,
-                            // See above for Any case as this will wait until next record comes in before emitting a result after window
-                            JoinWindows.ofTimeDifferenceWithNoGrace(
-                                Duration.ofMillis(kafkaDomainParams.joinWindowMillis),
-                            ),
-                            joinSerde,
-                        ) ?: nextStream
-
-
-                    return buildTopology(builder, inputTopics.minus(topic), nextPending)
-                }
-
-                else -> {
-                    val nextPending = pending
-                        ?.join(
-                            nextStream,
-                            payloadJoiner,
-                            JoinWindows.ofTimeDifferenceWithNoGrace(
-                                Duration.ofMillis(kafkaDomainParams.joinWindowMillis),
-                            ),
-                            joinSerde,
-                        ) ?: nextStream
-
-                    return buildTopology(builder, inputTopics.minus(topic), nextPending)
-                }
-            }
-        } catch (e: Exception) {
-            logger.info("Can't build topology $e")
-            return null
         }
-        return null
+
+        val topic = inputTopics.first()
+
+        val chainType = ChainType.create(topic.topicName, outputTopic.topicName)
+        logger.info("Creating stream ${chainType} for ${topic}->${outputTopic}")
+        val nextStream = when (chainType) {
+            ChainType.OUTPUT_INPUT -> buildOutputInputStream(topic, builder)
+            ChainType.INPUT_INPUT -> buildInputInputStream(topic, builder)
+            ChainType.OUTPUT_OUTPUT -> buildOutputOutputStream(topic, builder)
+            ChainType.INPUT_OUTPUT -> buildInputOutputStream(topic, builder)
+            else -> buildPassThroughStream(topic, builder)
+        }
+        val payloadJoiner = when (chainType) {
+            ChainType.OUTPUT_INPUT, ChainType.INPUT_INPUT -> ::joinRequests
+            ChainType.OUTPUT_OUTPUT, ChainType.INPUT_OUTPUT -> ::joinResponses
+            else -> throw Exception("Can't join custom data")
+        }
+
+        logger.info("Building topology topic=$topic chainType=$chainType nextStream=$nextStream payloadJoiner=$payloadJoiner")
+
+        when (joinType) {
+            PipelineJoinType.Any -> {
+                val nextPending = pending
+                    ?.outerJoin(
+                        nextStream,
+                        payloadJoiner,
+                        //JoinWindows.ofTimeDifferenceAndGrace(Duration.ofMillis(1), Duration.ofMillis(1)),
+                        // Required because this "fix" causes outer joins to wait for next record to come in if all streams
+                        // don't produce a record during grace period. https://issues.apache.org/jira/browse/KAFKA-10847
+                        // Also see https://confluentcommunity.slack.com/archives/C6UJNMY67/p1649520904545229?thread_ts=1649324912.542999&cid=C6UJNMY67
+                        // Issue created at https://issues.apache.org/jira/browse/KAFKA-13813
+                        JoinWindows.of(Duration.ofMillis(1)),
+                        joinSerde,
+                    ) ?: nextStream
+
+
+                return buildTopology(builder, inputTopics.minus(topic), nextPending)
+            }
+
+            PipelineJoinType.Outer -> {
+                val nextPending = pending
+                    ?.outerJoin(
+                        nextStream,
+                        payloadJoiner,
+                        // See above for Any case as this will wait until next record comes in before emitting a result after window
+                        JoinWindows.ofTimeDifferenceWithNoGrace(
+                            Duration.ofMillis(kafkaDomainParams.joinWindowMillis),
+                        ),
+                        joinSerde,
+                    ) ?: nextStream
+
+
+                return buildTopology(builder, inputTopics.minus(topic), nextPending)
+            }
+
+            else -> {
+                val nextPending = pending
+                    ?.join(
+                        nextStream,
+                        payloadJoiner,
+                        JoinWindows.ofTimeDifferenceWithNoGrace(
+                            Duration.ofMillis(kafkaDomainParams.joinWindowMillis),
+                        ),
+                        joinSerde,
+                    ) ?: nextStream
+
+                return buildTopology(builder, inputTopics.minus(topic), nextPending)
+            }
+        }
     }
 
     private fun buildPassThroughStream(topic: TopicForPipeline, builder: StreamsBuilder): KStream<RequestId, TRecord> {
         logger.info("Building pass through stream topic=$topic builder=$builder")
-        try {
-            return builder
-                .stream(topic.topicName, consumerSerde)
-                .filterForPipeline(topic.pipelineName)
-        } catch (e: Exception) {
-            logger.info("Can't build pass through stream $e")
-            return null
-        }
-        return null
+        return builder
+            .stream(topic.topicName, consumerSerde)
+            .filterForPipeline(topic.pipelineName)
     }
 
     private fun buildInputOutputStream(topic: TopicForPipeline, builder: StreamsBuilder): KStream<RequestId, TRecord> {
         logger.info("Building input output stream topic=$topic builder=$builder")
-        try {
-            return builder
-                .stream(topic.topicName, consumerSerde)
-                .filterForPipeline(topic.pipelineName)
-                .unmarshallInferenceV2Request()
-                .convertToResponse(topic.pipelineName, topic.topicName, tensorsByTopic?.get(topic), tensorRenaming)
-                // handle cases where there are no tensors we want
-                .filter { _, value -> value.outputsList.size != 0 }
-                .marshallInferenceV2Response()
-        } catch (e: Exception) {
-            logger.info("Can't build input output stream $e")
-            return null
-        }
-        return null
+        return builder
+            .stream(topic.topicName, consumerSerde)
+            .filterForPipeline(topic.pipelineName)
+            .unmarshallInferenceV2Request()
+            .convertToResponse(topic.pipelineName, topic.topicName, tensorsByTopic?.get(topic), tensorRenaming)
+            // handle cases where there are no tensors we want
+            .filter { _, value -> value.outputsList.size != 0 }
+            .marshallInferenceV2Response()
     }
 
     private fun buildOutputOutputStream(topic: TopicForPipeline, builder: StreamsBuilder): KStream<RequestId, TRecord> {
         logger.info("Building output output stream topic=$topic builder=$builder")
-        try {
-            return builder
-                .stream(topic.topicName, consumerSerde)
-                .filterForPipeline(topic.pipelineName)
-                .unmarshallInferenceV2Response()
-                .filterResponses(topic.pipelineName, topic.topicName, tensorsByTopic?.get(topic), tensorRenaming)
-                // handle cases where there are no tensors we want
-                .filter { _, value -> value.outputsList.size != 0 }
-                .marshallInferenceV2Response()
-        } catch (e: Exception) {
-            logger.info("Can't build output output stream $e")
-            return null
-        }
-        return null
+        return builder
+            .stream(topic.topicName, consumerSerde)
+            .filterForPipeline(topic.pipelineName)
+            .unmarshallInferenceV2Response()
+            .filterResponses(topic.pipelineName, topic.topicName, tensorsByTopic?.get(topic), tensorRenaming)
+            // handle cases where there are no tensors we want
+            .filter { _, value -> value.outputsList.size != 0 }
+            .marshallInferenceV2Response()
     }
 
     private fun buildOutputInputStream(topic: TopicForPipeline, builder: StreamsBuilder): KStream<RequestId, TRecord> {
         logger.info("Building output imput stream topic=$topic builder=$builder")
-        try {
-            return builder
-                .stream(topic.topicName, consumerSerde)
-                .filterForPipeline(topic.pipelineName)
-                .unmarshallInferenceV2Response()
-                .convertToRequest(topic.pipelineName, topic.topicName, tensorsByTopic?.get(topic), tensorRenaming)
-                // handle cases where there are no tensors we want
-                .filter { _, value -> value.inputsList.size != 0 }
-                .marshallInferenceV2Request()
-        } catch (e: Exception) {
-            logger.info("Can't build output imput stream $e")
-            return null
-        }
-        return null
+        return builder
+            .stream(topic.topicName, consumerSerde)
+            .filterForPipeline(topic.pipelineName)
+            .unmarshallInferenceV2Response()
+            .convertToRequest(topic.pipelineName, topic.topicName, tensorsByTopic?.get(topic), tensorRenaming)
+            // handle cases where there are no tensors we want
+            .filter { _, value -> value.inputsList.size != 0 }
+            .marshallInferenceV2Request()
     }
 
     private fun buildInputInputStream(topic: TopicForPipeline, builder: StreamsBuilder): KStream<RequestId, TRecord> {
         logger.info("Building input imput stream topic=$topic builder=$builder")
-        try {
-            return builder
-                .stream(topic.topicName, consumerSerde)
-                .filterForPipeline(topic.pipelineName)
-                .unmarshallInferenceV2Request()
-                .filterRequests(topic.pipelineName, topic.topicName, tensorsByTopic?.get(topic), tensorRenaming)
-                // handle cases where there are no tensors we want
-                .filter { _, value -> value.inputsList.size != 0 }
-                .marshallInferenceV2Request()
-        } catch (e: Exception) {
-            logger.info("Can't build input imput stream $e")
-            return null
-        }
-        return null
+        return builder
+            .stream(topic.topicName, consumerSerde)
+            .filterForPipeline(topic.pipelineName)
+            .unmarshallInferenceV2Request()
+            .filterRequests(topic.pipelineName, topic.topicName, tensorsByTopic?.get(topic), tensorRenaming)
+            // handle cases where there are no tensors we want
+            .filter { _, value -> value.inputsList.size != 0 }
+            .marshallInferenceV2Request()
     }
 
     private fun joinRequests(left: ByteArray?, right: ByteArray?): ByteArray {
-        try {
-            if (left == null) {
-                return right!!
-            }
-            if (right == null) {
-                return left
-            }
-            logger.info("Joining requests left=$left right=$right")
-            var leftRequest = V2Dataplane.ModelInferRequest.parseFrom(left)
-            var rightRequest = V2Dataplane.ModelInferRequest.parseFrom(right)
-            if (leftRequest.rawInputContentsCount > 0 && rightRequest.rawInputContentsCount == 0) {
-                rightRequest = rightRequest.withBinaryContents()
-            } else if (rightRequest.rawInputContentsCount > 0 && leftRequest.rawInputContentsCount == 0) {
-                leftRequest = leftRequest.withBinaryContents()
-            }
-            val request = V2Dataplane.ModelInferRequest
-                .newBuilder()
-                .setId(leftRequest.id)
-                .putAllParameters(leftRequest.parametersMap)
-                .addAllInputs(leftRequest.inputsList)
-                .addAllInputs(rightRequest.inputsList)
-                .addAllRawInputContents(leftRequest.rawInputContentsList)
-                .addAllRawInputContents(rightRequest.rawInputContentsList)
-                .build()
-            return request.toByteArray()
-        } catch (e: Exception) {
-            logger.info("Can't join requests $e")
-            return null
+        logger.info("Started joining requests left=$left right=$right")
+        if (left == null) {
+            return right!!
         }
-        return null
+        if (right == null) {
+            return left
+        }
+
+        var leftRequest = V2Dataplane.ModelInferRequest.parseFrom(left)
+        var rightRequest = V2Dataplane.ModelInferRequest.parseFrom(right)
+        logger.info("Parsed requests left=$leftRequest right=$rightRequest")
+        if (leftRequest.rawInputContentsCount > 0 && rightRequest.rawInputContentsCount == 0) {
+            rightRequest = rightRequest.withBinaryContents()
+        } else if (rightRequest.rawInputContentsCount > 0 && leftRequest.rawInputContentsCount == 0) {
+            leftRequest = leftRequest.withBinaryContents()
+        }
+        val request = V2Dataplane.ModelInferRequest
+            .newBuilder()
+            .setId(leftRequest.id)
+            .putAllParameters(leftRequest.parametersMap)
+            .addAllInputs(leftRequest.inputsList)
+            .addAllInputs(rightRequest.inputsList)
+            .addAllRawInputContents(leftRequest.rawInputContentsList)
+            .addAllRawInputContents(rightRequest.rawInputContentsList)
+            .build()
+        logger.info("Finished joining requests request=$request")
+        return request.toByteArray()
     }
 
     private fun joinResponses(left: ByteArray?, right: ByteArray?): ByteArray {
-        try {
-            if (left == null) {
-                return right!!
-            }
-            if (right == null) {
-                return left
-            }
-            logger.info("Joining responses left=$left right=$right")
-            var leftResponse = V2Dataplane.ModelInferResponse.parseFrom(left)
-            var rightResponse = V2Dataplane.ModelInferResponse.parseFrom(right)
-            if (leftResponse.rawOutputContentsCount > 0 && rightResponse.rawOutputContentsCount == 0) {
-                rightResponse = rightResponse.withBinaryContents()
-            } else if (rightResponse.rawOutputContentsCount > 0 && leftResponse.rawOutputContentsCount == 0) {
-                leftResponse = leftResponse.withBinaryContents()
-            }
-            val response = V2Dataplane.ModelInferResponse
-                .newBuilder()
-                .setId(leftResponse.id)
-                .putAllParameters(leftResponse.parametersMap)
-                .addAllOutputs(leftResponse.outputsList)
-                .addAllOutputs(rightResponse.outputsList)
-                .addAllRawOutputContents(leftResponse.rawOutputContentsList)
-                .addAllRawOutputContents(rightResponse.rawOutputContentsList)
-                .build()
-            return response.toByteArray()
-        } catch (e: Exception) {
-            logger.info("Can't join responses $e")
-            return null
+        logger.info("Started joining responses left=$left right=$right")
+        if (left == null) {
+            return right!!
         }
-        return null
+        if (right == null) {
+            return left
+        }
+        var leftResponse = V2Dataplane.ModelInferResponse.parseFrom(left)
+        var rightResponse = V2Dataplane.ModelInferResponse.parseFrom(right)
+        logger.info("Parsed responses left=$leftResponse right=$rightResponse")
+        if (leftResponse.rawOutputContentsCount > 0 && rightResponse.rawOutputContentsCount == 0) {
+            rightResponse = rightResponse.withBinaryContents()
+        } else if (rightResponse.rawOutputContentsCount > 0 && leftResponse.rawOutputContentsCount == 0) {
+            leftResponse = leftResponse.withBinaryContents()
+        }
+        val response = V2Dataplane.ModelInferResponse
+            .newBuilder()
+            .setId(leftResponse.id)
+            .putAllParameters(leftResponse.parametersMap)
+            .addAllOutputs(leftResponse.outputsList)
+            .addAllOutputs(rightResponse.outputsList)
+            .addAllRawOutputContents(leftResponse.rawOutputContentsList)
+            .addAllRawOutputContents(rightResponse.rawOutputContentsList)
+            .build()
+        logger.info("Finished joining responses response=$response")
+        return response.toByteArray()
     }
 
     companion object {

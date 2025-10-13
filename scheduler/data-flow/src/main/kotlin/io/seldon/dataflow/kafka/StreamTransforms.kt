@@ -105,39 +105,33 @@ private fun convertToRequest(
     inputTopic: TopicName,
 ): ModelInferRequest {
     logger.info("Converting to request response=$response inputTopic=$inputTopic")
-    try {
-        return ModelInferRequest
-            .newBuilder()
-            .setId(response.id)
-            .putAllParameters(response.parametersMap)
-            .apply {
-                // Loop instead of `addAllInputs` to minimise intermediate memory usage, as tensors can be large
-                response.outputsList
-                    .forEachIndexed { idx, tensor ->
-                        if (tensor.name in desiredTensors || desiredTensors == null || desiredTensors.isEmpty()) {
-                            val newName = tensorRenaming
-                                .getOrDefault(
-                                    "${inputTopic}.${tensor.name}",
-                                    tensor.name,
-                                )
-                            val convertedTensor =
-                                convertOutputToInputTensor(newName, tensor, response.rawOutputContentsCount > 0)
+    return ModelInferRequest
+        .newBuilder()
+        .setId(response.id)
+        .putAllParameters(response.parametersMap)
+        .apply {
+            // Loop instead of `addAllInputs` to minimise intermediate memory usage, as tensors can be large
+            response.outputsList
+                .forEachIndexed { idx, tensor ->
+                    if (tensor.name in desiredTensors || desiredTensors == null || desiredTensors.isEmpty()) {
+                        val newName = tensorRenaming
+                            .getOrDefault(
+                                "${inputTopic}.${tensor.name}",
+                                tensor.name,
+                            )
+                        val convertedTensor =
+                            convertOutputToInputTensor(newName, tensor, response.rawOutputContentsCount > 0)
 
-                            addInputs(convertedTensor)
-                            if (idx < response.rawOutputContentsCount) {
-                                // TODO - should add in appropriate index for raw input contents!
-                                addRawInputContents(
-                                    response.getRawOutputContents(idx)
-                                )
-                            }
+                        addInputs(convertedTensor)
+                        if (idx < response.rawOutputContentsCount) {
+                            // TODO - should add in appropriate index for raw input contents!
+                            addRawInputContents(
+                                response.getRawOutputContents(idx)
+                            )
                         }
                     }
-            }.build()
-    } catch (e: Exception) {
-        logger.info("Can't convert to request $e")
-        return null
-    }
-    return null
+                }
+        }.build()
 }
 
 private fun convertOutputToInputTensor(
@@ -145,23 +139,18 @@ private fun convertOutputToInputTensor(
     output: ModelInferResponse.InferOutputTensor,
     rawContents: Boolean
 ): ModelInferRequest.InferInputTensor {
-    logger.info("Converting output to input tensor tensorName=$tensorName")
-    try {
-        val req = ModelInferRequest.InferInputTensor
-            .newBuilder()
-            .setName(tensorName)
-            .setDatatype(output.datatype)
-            .addAllShape(output.shapeList)
-            .putAllParameters(output.parametersMap)
-        if (!rawContents) {
-            req.setContents(output.contents)
-        }
-        return req.build()
-    } catch (e: Exception) {
-        logger.info("Can't convert output to input tensor $e")
-        return null
+    logger.info("Started converting output to input tensor tensorName=$tensorName")
+    val req = ModelInferRequest.InferInputTensor
+        .newBuilder()
+        .setName(tensorName)
+        .setDatatype(output.datatype)
+        .addAllShape(output.shapeList)
+        .putAllParameters(output.parametersMap)
+    if (!rawContents) {
+        req.setContents(output.contents)
     }
-    return null
+    logger.info("Finished converting output to input tensor req=$req")
+    return req.build()
 }
 
 fun <T> KStream<T, ModelInferRequest>.filterRequests(
@@ -189,39 +178,33 @@ private fun filterRequest(
     inputTopic: TopicName,
 ): ModelInferRequest {
     logger.info("Filtering request request=$request inputTopic=$inputTopic")
-    try {
-        return ModelInferRequest
-            .newBuilder()
-            .setId(request.id)
-            .putAllParameters(request.parametersMap)
-            .apply {
-                // Loop instead of `addAllInputs` to minimise intermediate memory usage, as tensors can be large
-                request.inputsList
-                    .forEachIndexed { idx, tensor ->
-                        if (tensor.name in desiredTensors || desiredTensors == null || desiredTensors.isEmpty()) {
-                            val newName = tensorRenaming
-                                .getOrDefault(
-                                    "${inputTopic}.${tensor.name}",
-                                    tensor.name,
-                                )
+    return ModelInferRequest
+        .newBuilder()
+        .setId(request.id)
+        .putAllParameters(request.parametersMap)
+        .apply {
+            // Loop instead of `addAllInputs` to minimise intermediate memory usage, as tensors can be large
+            request.inputsList
+                .forEachIndexed { idx, tensor ->
+                    if (tensor.name in desiredTensors || desiredTensors == null || desiredTensors.isEmpty()) {
+                        val newName = tensorRenaming
+                            .getOrDefault(
+                                "${inputTopic}.${tensor.name}",
+                                tensor.name,
+                            )
 
-                            val convertedTensor = createInputTensor(newName, tensor, request.rawInputContentsCount > 0)
+                        val convertedTensor = createInputTensor(newName, tensor, request.rawInputContentsCount > 0)
 
-                            addInputs(convertedTensor)
-                            if (idx < request.rawInputContentsCount) {
-                                // TODO - should add in appropriate index for raw input contents!
-                                addRawInputContents(
-                                    request.getRawInputContents(idx)
-                                )
-                            }
+                        addInputs(convertedTensor)
+                        if (idx < request.rawInputContentsCount) {
+                            // TODO - should add in appropriate index for raw input contents!
+                            addRawInputContents(
+                                request.getRawInputContents(idx)
+                            )
                         }
                     }
-            }.build()
-    } catch (e: Exception) {
-        logger.info("Can't filter request $e")
-        return null
-    }
-    return null
+                }
+        }.build()
 }
 
 private fun createInputTensor(
@@ -229,23 +212,18 @@ private fun createInputTensor(
     input: ModelInferRequest.InferInputTensor,
     rawContents: Boolean
 ): ModelInferRequest.InferInputTensor {
-    logger.info("Creating input tensor tensorName=$tensorName input=$input")
-    try {
-        val req = ModelInferRequest.InferInputTensor
-            .newBuilder()
-            .setName(tensorName)
-            .setDatatype(input.datatype)
-            .addAllShape(input.shapeList)
-            .putAllParameters(input.parametersMap)
-        if (!rawContents) {
-            req.setContents(input.contents)
-        }
-        return req.build()
-    } catch (e: Exception) {
-        logger.info("Can't create input tensor $e")
-        return null
+    logger.info("Started creating input tensor tensorName=$tensorName input=$input")
+    val req = ModelInferRequest.InferInputTensor
+        .newBuilder()
+        .setName(tensorName)
+        .setDatatype(input.datatype)
+        .addAllShape(input.shapeList)
+        .putAllParameters(input.parametersMap)
+    if (!rawContents) {
+        req.setContents(input.contents)
     }
-    return null
+    logger.info("Finished creating input tensor req=$req")
+    return req.build()
 }
 
 
@@ -274,40 +252,34 @@ private fun filterResponse(
     inputTopic: TopicName,
 ): ModelInferResponse {
     logger.info("Filtering response response=$response inputTopic=$inputTopic")
-    try {
-        return ModelInferResponse
-            .newBuilder()
-            .setId(response.id)
-            .putAllParameters(response.parametersMap)
-            .apply {
-                // Loop instead of `addAllInputs` to minimise intermediate memory usage, as tensors can be large
-                response.outputsList
-                    .forEachIndexed { idx, tensor ->
-                        if (tensor.name in desiredTensors || desiredTensors == null || desiredTensors.isEmpty()) {
-                            val newName = tensorRenaming
-                                .getOrDefault(
-                                    "${inputTopic}.${tensor.name}",
-                                    tensor.name,
-                                )
+    return ModelInferResponse
+        .newBuilder()
+        .setId(response.id)
+        .putAllParameters(response.parametersMap)
+        .apply {
+            // Loop instead of `addAllInputs` to minimise intermediate memory usage, as tensors can be large
+            response.outputsList
+                .forEachIndexed { idx, tensor ->
+                    if (tensor.name in desiredTensors || desiredTensors == null || desiredTensors.isEmpty()) {
+                        val newName = tensorRenaming
+                            .getOrDefault(
+                                "${inputTopic}.${tensor.name}",
+                                tensor.name,
+                            )
 
-                            val convertedTensor =
-                                createOutputTensor(newName, tensor, response.rawOutputContentsCount > 0)
+                        val convertedTensor =
+                            createOutputTensor(newName, tensor, response.rawOutputContentsCount > 0)
 
-                            addOutputs(convertedTensor)
-                            if (idx < response.rawOutputContentsCount) {
-                                // TODO - should add in appropriate index for raw input contents!
-                                addRawOutputContents(
-                                    response.getRawOutputContents(idx)
-                                )
-                            }
+                        addOutputs(convertedTensor)
+                        if (idx < response.rawOutputContentsCount) {
+                            // TODO - should add in appropriate index for raw input contents!
+                            addRawOutputContents(
+                                response.getRawOutputContents(idx)
+                            )
                         }
                     }
-            }.build()
-    } catch (e: Exception) {
-        logger.info("Can't filter response $e")
-        return null
-    }
-    return null
+                }
+        }.build()
 }
 
 private fun createOutputTensor(
@@ -315,23 +287,18 @@ private fun createOutputTensor(
     input: ModelInferResponse.InferOutputTensor,
     rawContents: Boolean
 ): ModelInferResponse.InferOutputTensor {
-    logger.info("Creating output tensor tensorName=$tensorName input=$input")
-    try {
-        val res = ModelInferResponse.InferOutputTensor
-            .newBuilder()
-            .setName(tensorName)
-            .setDatatype(input.datatype)
-            .addAllShape(input.shapeList)
-            .putAllParameters(input.parametersMap)
-        if (!rawContents) {
-            res.setContents(input.contents)
-        }
-        return res.build()
-    } catch (e: Exception) {
-        logger.info("Can't create output tensor $e")
-        return null
+    logger.info("Started creating output tensor tensorName=$tensorName input=$input")
+    val res = ModelInferResponse.InferOutputTensor
+        .newBuilder()
+        .setName(tensorName)
+        .setDatatype(input.datatype)
+        .addAllShape(input.shapeList)
+        .putAllParameters(input.parametersMap)
+    if (!rawContents) {
+        res.setContents(input.contents)
     }
-    return null
+    logger.info("Finished creating output tensor res=$res")
+    return res.build()
 }
 
 fun <T> KStream<T, ModelInferRequest>.convertToResponse(
@@ -362,39 +329,33 @@ private fun convertToResponse(
     inputTopic: TopicName,
 ): ModelInferResponse {
     logger.info("Converting to response request=$request inputTopic=$inputTopic")
-    try {
-        return ModelInferResponse
-            .newBuilder()
-            .setId(request.id)
-            .putAllParameters(request.parametersMap)
-            .apply {
-                // Loop instead of `addAllInputs` to minimise intermediate memory usage, as tensors can be large
-                request.inputsList
-                    .forEachIndexed { idx, tensor ->
-                        if (tensor.name in desiredTensors || desiredTensors == null || desiredTensors.isEmpty()) {
-                            val newName = tensorRenaming
-                                .getOrDefault(
-                                    "${inputTopic}.${tensor.name}",
-                                    tensor.name,
-                                )
-                            val convertedTensor =
-                                convertInputToOutputTensor(newName, tensor, request.rawInputContentsCount > 0)
+    return ModelInferResponse
+        .newBuilder()
+        .setId(request.id)
+        .putAllParameters(request.parametersMap)
+        .apply {
+            // Loop instead of `addAllInputs` to minimise intermediate memory usage, as tensors can be large
+            request.inputsList
+                .forEachIndexed { idx, tensor ->
+                    if (tensor.name in desiredTensors || desiredTensors == null || desiredTensors.isEmpty()) {
+                        val newName = tensorRenaming
+                            .getOrDefault(
+                                "${inputTopic}.${tensor.name}",
+                                tensor.name,
+                            )
+                        val convertedTensor =
+                            convertInputToOutputTensor(newName, tensor, request.rawInputContentsCount > 0)
 
-                            addOutputs(convertedTensor)
-                            if (idx < request.rawInputContentsCount) {
-                                // TODO - should add in appropriate index for raw input contents!
-                                addRawOutputContents(
-                                    request.getRawInputContents(idx)
-                                )
-                            }
+                        addOutputs(convertedTensor)
+                        if (idx < request.rawInputContentsCount) {
+                            // TODO - should add in appropriate index for raw input contents!
+                            addRawOutputContents(
+                                request.getRawInputContents(idx)
+                            )
                         }
                     }
-            }.build()
-    } catch (e: Exception) {
-        logger.info("Can't convert to response $e")
-        return null
-    }
-    return null
+                }
+        }.build()
 }
 
 private fun convertInputToOutputTensor(
@@ -402,20 +363,16 @@ private fun convertInputToOutputTensor(
     input: ModelInferRequest.InferInputTensor,
     rawContents: Boolean
 ): ModelInferResponse.InferOutputTensor {
-    logger.info("Converting input to output tensor tensorName=$tensorName input=$input")
-    try {
-        val req = ModelInferResponse.InferOutputTensor
-            .newBuilder()
-            .setName(tensorName)
-            .setDatatype(input.datatype)
-            .addAllShape(input.shapeList)
-            .putAllParameters(input.parametersMap)
-        if (!rawContents) {
-            req.setContents(input.contents)
-        }
-        return req.build()
-    } catch (e: Exception) {
-        logger.info("Can't convert input to output tensor $e")
+    logger.info("Started converting input to output tensor tensorName=$tensorName input=$input")
+    val req = ModelInferResponse.InferOutputTensor
+        .newBuilder()
+        .setName(tensorName)
+        .setDatatype(input.datatype)
+        .addAllShape(input.shapeList)
+        .putAllParameters(input.parametersMap)
+    if (!rawContents) {
+        req.setContents(input.contents)
     }
-    return null
+    logger.info("Finished converting input to output tensor req=$req")
+    return req.build()
 }

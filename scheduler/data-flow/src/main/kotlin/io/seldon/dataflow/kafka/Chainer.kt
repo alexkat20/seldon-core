@@ -57,150 +57,131 @@ class Chainer(
     }
 
     private fun buildPassThroughStream(builder: StreamsBuilder) {
-        try {
-            val s1 = builder
-                .stream(inputTopic.topicName, consumerSerde)
-                .filterForPipeline(inputTopic.pipelineName)
-            logger.info("Building pass through stream: $s1")
-            addTriggerTopology(
-                kafkaDomainParams,
-                builder,
-                inputTriggerTopics,
-                triggerTensorsByTopic,
-                triggerJoinType,
-                s1,
-                null,
-            )
-                .headerRemover()
-                .headerSetter(pipelineName)
-                .to(outputTopic.topicName, producerSerde)
-        } catch (e: Exception) {
-            logger.info("Can't build pass through stream $e")
-            return null
-        }
-        return null
+        logger.info("Started building pass through stream")
+        val s1 = builder
+            .stream(inputTopic.topicName, consumerSerde)
+            .filterForPipeline(inputTopic.pipelineName)
+        logger.info("Building pass through stream: $s1")
+        addTriggerTopology(
+            kafkaDomainParams,
+            builder,
+            inputTriggerTopics,
+            triggerTensorsByTopic,
+            triggerJoinType,
+            s1,
+            null,
+        )
+            .headerRemover()
+            .headerSetter(pipelineName)
+            .to(outputTopic.topicName, producerSerde)
+        logger.info("Finished building pass through stream")
     }
 
     private fun buildInputOutputStream(builder: StreamsBuilder) {
-        try {
-            val s1 = builder
-                .stream(inputTopic.topicName, consumerSerde)
-                .filterForPipeline(inputTopic.pipelineName)
-                .unmarshallInferenceV2Request()
-                .convertToResponse(inputTopic.pipelineName, inputTopic.topicName, tensors, tensorRenaming)
-                // handle cases where there are no tensors we want
-                .filter { _, value -> value.outputsList.size != 0 }
-                .marshallInferenceV2Response()
-            logger.info("Building input output stream: $s1")
-            addTriggerTopology(
-                kafkaDomainParams,
-                builder,
-                inputTriggerTopics,
-                triggerTensorsByTopic,
-                triggerJoinType,
-                s1,
-                null,
-            )
-                .headerRemover()
-                .headerSetter(pipelineName)
-                .to(outputTopic.topicName, producerSerde)
-        } catch (e: Exception) {
-            logger.info("Can't build input output stream: $e")
-            return null
-        }
-        return null
+
+        logger.info("Started building input output stream")
+        val s1 = builder
+            .stream(inputTopic.topicName, consumerSerde)
+            .filterForPipeline(inputTopic.pipelineName)
+            .unmarshallInferenceV2Request()
+            .convertToResponse(inputTopic.pipelineName, inputTopic.topicName, tensors, tensorRenaming)
+            // handle cases where there are no tensors we want
+            .filter { _, value -> value.outputsList.size != 0 }
+            .marshallInferenceV2Response()
+        logger.info("Building input output stream: $s1")
+        addTriggerTopology(
+            kafkaDomainParams,
+            builder,
+            inputTriggerTopics,
+            triggerTensorsByTopic,
+            triggerJoinType,
+            s1,
+            null,
+        )
+            .headerRemover()
+            .headerSetter(pipelineName)
+            .to(outputTopic.topicName, producerSerde)
+        logger.info("Finished building input output stream")
     }
 
     private fun buildOutputOutputStream(builder: StreamsBuilder) {
-        try {
-            val s1 = builder
-                .stream(inputTopic.topicName, consumerSerde)
-                .filterForPipeline(inputTopic.pipelineName)
-                .unmarshallInferenceV2Response()
-                .filterResponses(inputTopic.pipelineName, inputTopic.topicName, tensors, tensorRenaming)
-                // handle cases where there are no tensors we want
-                .filter { _, value -> value.outputsList.size != 0 }
-                .marshallInferenceV2Response()
-            logger.info("Building output output stream: $s1")
-            addTriggerTopology(
-                kafkaDomainParams,
-                builder,
-                inputTriggerTopics,
-                triggerTensorsByTopic,
-                triggerJoinType,
-                s1,
-                null,
-            )
-                .headerRemover()
-                .headerSetter(pipelineName)
-                .to(outputTopic.topicName, producerSerde)
-        } catch (e: Exception) {
-            logger.info("Can't build output output stream: $e")
-            return null
-        }
-        return null
+        logger.info("Started building output output stream")
+        val s1 = builder
+            .stream(inputTopic.topicName, consumerSerde)
+            .filterForPipeline(inputTopic.pipelineName)
+            .unmarshallInferenceV2Response()
+            .filterResponses(inputTopic.pipelineName, inputTopic.topicName, tensors, tensorRenaming)
+            // handle cases where there are no tensors we want
+            .filter { _, value -> value.outputsList.size != 0 }
+            .marshallInferenceV2Response()
+        logger.info("Building output output stream: $s1")
+        addTriggerTopology(
+            kafkaDomainParams,
+            builder,
+            inputTriggerTopics,
+            triggerTensorsByTopic,
+            triggerJoinType,
+            s1,
+            null,
+        )
+            .headerRemover()
+            .headerSetter(pipelineName)
+            .to(outputTopic.topicName, producerSerde)
+        logger.info("Fnished building output output stream")
     }
 
     private fun buildOutputInputStream(builder: StreamsBuilder) {
-        try {
-            val s1 = builder
-                .stream(inputTopic.topicName, consumerSerde)
-                .filterForPipeline(inputTopic.pipelineName)
-                .unmarshallInferenceV2Response()
-                .convertToRequest(inputTopic.pipelineName, inputTopic.topicName, tensors, tensorRenaming)
-                // handle cases where there are no tensors we want
-                .filter { _, value -> value.inputsList.size != 0 }
-                .batchMessages(batchProperties)
-                .marshallInferenceV2Request()
-            logger.info("Building output input stream $s1")
-            addTriggerTopology(
-                kafkaDomainParams,
-                builder,
-                inputTriggerTopics,
-                triggerTensorsByTopic,
-                triggerJoinType,
-                s1,
-                null,
-            )
-                .headerRemover()
-                .headerSetter(pipelineName)
-                .to(outputTopic.topicName, producerSerde)
-        } catch (e: Exception) {
-            logger.info("Can't build output input stream $e")
-            return null
-        }
-        return null
+        logger.info("Started building output input stream")
+        val s1 = builder
+            .stream(inputTopic.topicName, consumerSerde)
+            .filterForPipeline(inputTopic.pipelineName)
+            .unmarshallInferenceV2Response()
+            .convertToRequest(inputTopic.pipelineName, inputTopic.topicName, tensors, tensorRenaming)
+            // handle cases where there are no tensors we want
+            .filter { _, value -> value.inputsList.size != 0 }
+            .batchMessages(batchProperties)
+            .marshallInferenceV2Request()
+        logger.info("Building output input stream $s1")
+        addTriggerTopology(
+            kafkaDomainParams,
+            builder,
+            inputTriggerTopics,
+            triggerTensorsByTopic,
+            triggerJoinType,
+            s1,
+            null,
+        )
+            .headerRemover()
+            .headerSetter(pipelineName)
+            .to(outputTopic.topicName, producerSerde)
+        logger.info("Finished building output input stream")
     }
 
     private fun buildInputInputStream(builder: StreamsBuilder) {
-        try {
-            val s1 = builder
-                .stream(inputTopic.topicName, consumerSerde)
-                .filterForPipeline(inputTopic.pipelineName)
-                .unmarshallInferenceV2Request()
-                .filterRequests(inputTopic.pipelineName, inputTopic.topicName, tensors, tensorRenaming)
-                // handle cases where there are no tensors we want
-                .filter { _, value -> value.inputsList.size != 0 }
-                .batchMessages(batchProperties)
-                .marshallInferenceV2Request()
-            logger.info("Building input input stream $s1")
-            addTriggerTopology(
-                kafkaDomainParams,
-                builder,
-                inputTriggerTopics,
-                triggerTensorsByTopic,
-                triggerJoinType,
-                s1,
-                null,
-            )
-                .headerRemover()
-                .headerSetter(pipelineName)
-                .to(outputTopic.topicName, producerSerde)
-        } catch (e: Exception) {
-            logger.info("Can't build output input stream $e")
-            return null
-        }
-        return null
+        logger.info("Started building input input stream")
+        val s1 = builder
+            .stream(inputTopic.topicName, consumerSerde)
+            .filterForPipeline(inputTopic.pipelineName)
+            .unmarshallInferenceV2Request()
+            .filterRequests(inputTopic.pipelineName, inputTopic.topicName, tensors, tensorRenaming)
+            // handle cases where there are no tensors we want
+            .filter { _, value -> value.inputsList.size != 0 }
+            .batchMessages(batchProperties)
+            .marshallInferenceV2Request()
+        logger.info("Building input input stream $s1")
+        addTriggerTopology(
+            kafkaDomainParams,
+            builder,
+            inputTriggerTopics,
+            triggerTensorsByTopic,
+            triggerJoinType,
+            s1,
+            null,
+        )
+            .headerRemover()
+            .headerSetter(pipelineName)
+            .to(outputTopic.topicName, producerSerde)
+        logger.info("Finished building input input stream")
     }
 
     companion object {
