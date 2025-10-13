@@ -28,7 +28,7 @@ import java.nio.file.Files
 import io.klogging.noCoLogger
 
 
-private val logger = noCoLogger(Chainer::class)
+private val logger = noCoLogger(Pipeline::class)
 
 object K8sCertSecretsProvider {
 
