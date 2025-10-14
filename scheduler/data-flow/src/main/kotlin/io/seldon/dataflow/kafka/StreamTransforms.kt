@@ -29,9 +29,9 @@ import org.apache.kafka.streams.kstream.ValueTransformerSupplier
 
 private val logger = noCoLogger(Pipeline::class)
 
-fun <T> KStream<T, TRecord>.filterForPipeline(pipelineName: String): KStream<T, TRecord>? {
+fun <T> KStream<T, TRecord>.filterForPipeline(pipelineName: String): KStream<T, TRecord> {
     logger.info("Starting filtering for pipeline $pipelineName")
-    val result = null
+    val result: KStream<T, TRecord> = null
     try {
         result = this
             .transformValues(ValueTransformerSupplier { PipelineNameFilter(pipelineName) })
