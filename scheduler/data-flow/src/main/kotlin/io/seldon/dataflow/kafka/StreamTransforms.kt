@@ -44,35 +44,106 @@ fun <T> KStream<T, TRecord>.filterForPipeline(pipelineName: String): KStream<T, 
     }
 }
 
-fun <T> KStream<T, TRecord>.headerRemover(): KStream<T, TRecord> {
-    return this
-        .transformValues(ValueTransformerSupplier { AlibiDetectRemover() })
+fun <T, TRecord> KStream<T, TRecord>.headerRemover(): KStream<T, TRecord> {
+    logger.info("Starting header removal process")
+    return try {
+        val result = this.transformValues(ValueTransformerSupplier { AlibiDetectRemover() })
+        logger.info("Successfully removed headers")
+        result
+    } catch (e: Exception) {
+        logger.error("Error during header removal: ${e.message}", e)
+        throw e
+    }
 }
 
-fun <T> KStream<T, TRecord>.headerSetter(pipelineName: String): KStream<T, TRecord> {
-    return this
-        .transformValues(ValueTransformerSupplier { PipelineHeaderSetter(pipelineName) })
+fun <T, TRecord> KStream<T, TRecord>.headerSetter(pipelineName: String): KStream<T, TRecord> {
+    logger.info("Starting header setting process for pipeline: $pipelineName")
+    return try {
+        val result = this.transformValues(ValueTransformerSupplier { PipelineHeaderSetter(pipelineName) })
+        logger.info("Successfully set headers for pipeline: $pipelineName")
+        result
+    } catch (e: Exception) {
+        logger.error("Error during header setting for pipeline $pipelineName: ${e.message}", e)
+        throw e
+    }
 }
 
 fun <T> KStream<T, ByteArray>.unmarshallInferenceV2Response(): KStream<T, ModelInferResponse> {
-    return this
-        .mapValues { bytes -> ModelInferResponse.parseFrom(bytes) }
+    logger.info("Starting unmarshalling of inference V2 response")
+    return try {
+        val result = this.mapValues { bytes ->
+            try {
+                ModelInferResponse.parseFrom(bytes)
+            } catch (e: Exception) {
+                logger.error("Failed to parse ModelInferResponse from bytes: ${e.message}", e)
+                throw e
+            }
+        }
+        logger.info("Successfully unmarshalled inference V2 response")
+        result
+    } catch (e: Exception) {
+        logger.error("Error during unmarshalling of inference V2 response: ${e.message}", e)
+        throw e
+    }
 }
 
 fun <T> KStream<T, ModelInferRequest>.marshallInferenceV2Request(): KStream<T, ByteArray> {
-    return this
-        .mapValues { request -> request.toByteArray() }
+    logger.info("Starting marshalling of inference V2 request")
+    return try {
+        val result = this.mapValues { request ->
+            try {
+                request.toByteArray()
+            } catch (e: Exception) {
+                logger.error("Failed to marshal ModelInferRequest to ByteArray: ${e.message}", e)
+                throw e
+            }
+        }
+        logger.info("Successfully marshalled inference V2 request")
+        result
+    } catch (e: Exception) {
+        logger.error("Error during marshalling of inference V2 request: ${e.message}", e)
+        throw e
+    }
 }
 
 fun <T> KStream<T, ByteArray>.unmarshallInferenceV2Request(): KStream<T, ModelInferRequest> {
-    return this
-        .mapValues { bytes -> ModelInferRequest.parseFrom(bytes) }
+    logger.info("Starting unmarshalling of inference V2 request")
+    return try {
+        val result = this.mapValues { bytes ->
+            try {
+                ModelInferRequest.parseFrom(bytes)
+            } catch (e: Exception) {
+                logger.error("Failed to parse ModelInferRequest from bytes: ${e.message}", e)
+                throw e
+            }
+        }
+        logger.info("Successfully unmarshalled inference V2 request")
+        result
+    } catch (e: Exception) {
+        logger.error("Error during unmarshalling of inference V2 request: ${e.message}", e)
+        throw e
+    }
 }
 
 fun <T> KStream<T, ModelInferResponse>.marshallInferenceV2Response(): KStream<T, ByteArray> {
-    return this
-        .mapValues { request -> request.toByteArray() }
+    logger.info("Starting marshalling of inference V2 response")
+    return try {
+        val result = this.mapValues { response ->
+            try {
+                response.toByteArray()
+            } catch (e: Exception) {
+                logger.error("Failed to marshal ModelInferResponse to ByteArray: ${e.message}", e)
+                throw e
+            }
+        }
+        logger.info("Successfully marshalled inference V2 response")
+        result
+    } catch (e: Exception) {
+        logger.error("Error during marshalling of inference V2 response: ${e.message}", e)
+        throw e
+    }
 }
+
 
 
 fun <T> KStream<T, ModelInferResponse>.convertToRequest(
@@ -81,28 +152,66 @@ fun <T> KStream<T, ModelInferResponse>.convertToRequest(
     desiredTensors: Set<TensorName>?,
     tensorRenamingList: List<PipelineTensorMapping>
 ): KStream<T, ModelInferRequest> {
-    val tensorRenaming = tensorRenamingList.filter { it.pipelineName.equals(inputPipeline) }.map { it.topicAndTensor to it.tensorName }.toMap()
-    return this
-        .mapValues { inferResponse ->
-            convertToRequest(
-                inferResponse,
-                desiredTensors,
-                tensorRenaming,
-                inputTopic,
-            )
+    logger.info("Starting conversion of ModelInferResponse to ModelInferRequest for pipeline: $inputPipeline")
+    return try {
+        val tensorRenaming = try {
+            tensorRenamingList
+                .filter { it.pipelineName.equals(inputPipeline) }
+                .map { it.topicAndTensor to it.tensorName }
+                .toMap()
+        } catch (e: Exception) {
+            logger.error("Failed to create tensor renaming map for pipeline $inputPipeline: ${e.message}", e)
+            throw e
         }
+
+        val result = this.mapValues { inferResponse ->
+            try {
+                convertToRequest(
+                    inferResponse,
+                    desiredTensors,
+                    tensorRenaming,
+                    inputTopic,
+                )
+            } catch (e: Exception) {
+                logger.error("Failed to convert ModelInferResponse to ModelInferRequest: ${e.message}", e)
+                throw e
+            }
+        }
+        logger.info("Successfully converted ModelInferResponse to ModelInferRequest for pipeline: $inputPipeline")
+        result
+    } catch (e: Exception) {
+        logger.error("Error during conversion of ModelInferResponse to ModelInferRequest for pipeline $inputPipeline: ${e.message}", e)
+        throw e
+    }
 }
+
 
 /**
  * Batch model inference requests based on the strategy defined in the pipeline specification
  */
 fun KStream<String, ModelInferRequest>.batchMessages(batchProperties: Batch): KStream<String, ModelInferRequest> {
-    return when (batchProperties.size) {
-        0 -> this
-        else -> this
-            .transform({ BatchProcessor(batchProperties.size) }, BatchProcessor.STATE_STORE_ID)
+    logger.info("Starting batch processing of ModelInferRequest with batch size: ${batchProperties.size}")
+    return try {
+        when (batchProperties.size) {
+            0 -> {
+                logger.info("Batch size is 0, skipping batch processing")
+                this
+            }
+            else -> {
+                try {
+                    this.transform({ BatchProcessor(batchProperties.size) }, BatchProcessor.STATE_STORE_ID)
+                } catch (e: Exception) {
+                    logger.error("Failed to transform stream with BatchProcessor: ${e.message}", e)
+                    throw e
+                }
+            }
+        }
+    } catch (e: Exception) {
+        logger.error("Error during batch processing of ModelInferRequest: ${e.message}", e)
+        throw e
     }
 }
+
 
 /**
  * Convert the output from one model (a response) to the input of another model (a request).
