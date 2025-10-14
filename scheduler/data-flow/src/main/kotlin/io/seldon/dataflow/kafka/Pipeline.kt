@@ -74,6 +74,9 @@ class Pipeline(
         if (newState == KafkaStreams.State.RUNNING) {
             latch.countDown()
         }
+        if (newState == KafkaStreams.State.ERROR) {
+            this.stop()
+        }
     }
 
     companion object {
