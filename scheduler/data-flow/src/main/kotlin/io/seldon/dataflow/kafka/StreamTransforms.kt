@@ -31,11 +31,17 @@ private val logger = noCoLogger(Pipeline::class)
 
 fun <T> KStream<T, TRecord>.filterForPipeline(pipelineName: String): KStream<T, TRecord> {
     logger.info("Starting filtering for pipeline $pipelineName")
-    val result: KStream<T, TRecord> = this
-        .transformValues(ValueTransformerSupplier { PipelineNameFilter(pipelineName) })
-        .filterNot { _, value -> value == null }
-    logger("Finished filtering: $pipelineName")
-    return result
+    return try {
+        val result = this
+            .transformValues(ValueTransformerSupplier { PipelineNameFilter(pipelineName) })
+            .filterNot { _, value -> value == null }
+        logger.info("Finished filtering: $result")
+        result
+    }
+    catch (e: Exception) {
+        logger.error("Error while filtering for pipeline $pipelineName: ${e.message}", e)
+        throw e
+    }
 }
 
 fun <T> KStream<T, TRecord>.headerRemover(): KStream<T, TRecord> {
