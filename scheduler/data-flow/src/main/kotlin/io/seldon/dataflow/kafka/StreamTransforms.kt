@@ -39,6 +39,9 @@ fun <T> KStream<T, TRecord>.filterForPipeline(pipelineName: String): KStream<T, 
     }
     catch (e: Exception) {
         throw e
+        result = this
+            .transformValues(ValueTransformerSupplier { PipelineNameFilter(pipelineName) })
+            .filterNot { _, value -> value == null }
     }
     return result
 }
