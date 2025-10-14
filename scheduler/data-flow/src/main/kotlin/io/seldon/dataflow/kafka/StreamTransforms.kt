@@ -30,9 +30,17 @@ import org.apache.kafka.streams.kstream.ValueTransformerSupplier
 private val logger = noCoLogger(Pipeline::class)
 
 fun <T> KStream<T, TRecord>.filterForPipeline(pipelineName: String): KStream<T, TRecord> {
-    return this
-        .transformValues(ValueTransformerSupplier { PipelineNameFilter(pipelineName) })
-        .filterNot { _, value -> value == null }
+    logger.info("Starting filtering for pipeline $pipelineName")
+    result = []
+    try {
+        result = this
+            .transformValues(ValueTransformerSupplier { PipelineNameFilter(pipelineName) })
+            .filterNot { _, value -> value == null }
+    }
+    catch (e: Exception) {
+        throw e
+    }
+    return result
 }
 
 fun <T> KStream<T, TRecord>.headerRemover(): KStream<T, TRecord> {
