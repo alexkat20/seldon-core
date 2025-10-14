@@ -34,7 +34,7 @@ fun <T> KStream<T, TRecord>.filterForPipeline(pipelineName: String): KStream<T, 
     val result: KStream<T, TRecord> = this
         .transformValues(ValueTransformerSupplier { PipelineNameFilter(pipelineName) })
         .filterNot { _, value -> value == null }
-    logger("Finished filtering: $result")
+    logger("Finished filtering: $pipelineName")
     return result
 }
 
