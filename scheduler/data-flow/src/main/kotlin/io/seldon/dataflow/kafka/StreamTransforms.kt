@@ -44,7 +44,7 @@ fun <T> KStream<T, TRecord>.filterForPipeline(pipelineName: String): KStream<T, 
     }
 }
 
-fun <T, TRecord> KStream<T, TRecord>.headerRemover(): KStream<T, TRecord> {
+fun <T> KStream<T, TRecord>.headerRemover(): KStream<T, TRecord> {
     logger.info("Starting header removal process")
     return try {
         val result = this.transformValues(ValueTransformerSupplier { AlibiDetectRemover() })
@@ -56,7 +56,7 @@ fun <T, TRecord> KStream<T, TRecord>.headerRemover(): KStream<T, TRecord> {
     }
 }
 
-fun <T, TRecord> KStream<T, TRecord>.headerSetter(pipelineName: String): KStream<T, TRecord> {
+fun <T> KStream<T, TRecord>.headerSetter(pipelineName: String): KStream<T, TRecord> {
     logger.info("Starting header setting process for pipeline: $pipelineName")
     return try {
         val result = this.transformValues(ValueTransformerSupplier { PipelineHeaderSetter(pipelineName) })
